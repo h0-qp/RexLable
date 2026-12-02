@@ -421,14 +421,6 @@
                 <div class="prog-txt" id="btProgTxt"></div>
               </div>
 
-              <div class="fld" style="margin-bottom:10px;">
-                <label for="protoSel">لغة أوامر الطابعة (البروتوكول)</label>
-                <select class="inp" id="protoSel">
-                  <option value="tspl">TSPL — الافتراضي المؤكد لطابعة REX-P323B</option>
-                  <option value="escpos">ESC/POS (راستر GS v 0) — بديل إذا ما اشتغل TSPL</option>
-                </select>
-              </div>
-
             </section>
           </div>
 
@@ -459,7 +451,6 @@
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
                 طباعة عبر النظام (USB)
               </button>
-              <p class="copies-note" style="margin-top:9px;">زر البلوتوث يرسل الملصق مباشرة لطابعة REX-P323B — اربطها أولاً من قسم الطابعة. زر النظام خيار ثانوي يفتح نافذة طباعة المتصفح.</p>
             </section>
           </div>
         </div>
@@ -499,7 +490,7 @@
     <script>
       "use strict";
       /* ================= Storage ================= */
-      var LS = { users:"syn_users", session:"syn_session", records:"syn_records", next:"syn_next", proto:"syn_proto" };
+      var LS = { users:"syn_users", session:"syn_session", records:"syn_records", next:"syn_next" };
       function lsGet(k, dflt){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : dflt; }catch(e){ return dflt; } }
       function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 
@@ -817,7 +808,7 @@
 
       /* ================= Bluetooth printer — REX-P323B (Web Bluetooth) =================
          Real GATT printing: the label is rasterized to a 203dpi monochrome
-         bitmap and sent as TSPL (default for this model) or ESC/POS raster,
+         bitmap and sent as TSPL (this model's language),
          so Arabic prints correctly as an image. */
       var BT_SERVICES = [
         "0000ffe0-0000-1000-8000-00805f9b34fb",
@@ -829,7 +820,6 @@
       var bt = { device:null, ch:null, useWWR:false, name:"", busy:false, connecting:false, manualOff:false };
       function btSupported(){ return !!(window.navigator && navigator.bluetooth); }
       function btConnected(){ return !!(bt.device && bt.device.gatt && bt.device.gatt.connected && bt.ch); }
-      function getProto(){ return lsGet(LS.proto, "tspl") === "escpos" ? "escpos" : "tspl"; }
       function showFormErr(msg){ var e = $("formErr"); e.textContent = msg; e.classList.remove("hidden"); }
       function btErr(msg){
         var el = $("btErr"); if(!el) return;
@@ -1130,24 +1120,11 @@
         for(var i=0;i<mono.data.length;i++) inv[i] = (~mono.data[i]) & 0xff;
         return concatBytes(strBytes(head), inv, strBytes(tail));
       }
-      function buildESCPOS(mono, copies){
-        /* ESC/POS raster (GS v 0): bit 1 = printed dot — the standard polarity,
-           which already matches canvasToMono (1 = black). NOT inverted, so this
-           fallback prints white background / black text just like the preview. */
-        var parts = [];
-        for(var c=0;c<copies;c++){
-          parts.push(new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00,
-            mono.wBytes & 0xff, (mono.wBytes >> 8) & 0xff, mono.h & 0xff, (mono.h >> 8) & 0xff]));
-          parts.push(mono.data);
-          parts.push(new Uint8Array([0x1B, 0x64, 0x04]));
-        }
-        return concatBytes.apply(null, parts);
-      }
       function btPrintData(d, copies, onProg){
         var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
         return fontsReady.then(function(){ return renderLabelCanvas(d); }).then(function(cv){
           var mono = canvasToMono(cv);
-          var bytes = getProto() === "escpos" ? buildESCPOS(mono, copies) : buildTSPL(mono, d, copies);
+          var bytes = buildTSPL(mono, d, copies);
           return btWriteAll(bytes, onProg);
         });
       }
@@ -1393,11 +1370,6 @@
         $("btConnectBtn").addEventListener("click", function(){ btConnect().catch(function(){}); });
         $("btReconnectBtn").addEventListener("click", function(){ btReconnect(); });
         $("btDisconnectBtn").addEventListener("click", btDisconnect);
-        $("protoSel").value = getProto();
-        $("protoSel").addEventListener("change", function(){
-          lsSet(LS.proto, $("protoSel").value);
-          toast("انحفظت لغة الطابعة: " + ($("protoSel").value === "escpos" ? "ESC/POS" : "TSPL"));
-        });
         btUI();
         if(btSupported() && navigator.bluetooth.getDevices){
           navigator.bluetooth.getDevices().then(function(devs){
