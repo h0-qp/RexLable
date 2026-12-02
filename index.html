@@ -278,20 +278,7 @@
       }
       .label .l-meta b{ font-weight:900; }
 
-      /* ---------- Print ---------- */
-      #printArea{ display:none; }
-      @media print{
-        body{ background:#fff !important; }
-        .screen{ display:none !important; }
-        #printArea{ display:block !important; }
-        #printArea .label{
-          page-break-after:always; break-after:page; margin:0;
-          -webkit-print-color-adjust:exact; print-color-adjust:exact;
-        }
-        #printArea .label:last-child{ page-break-after:auto; break-after:auto; }
-      }
     </style>
-    <style id="pageStyle">@page { size: 60mm 40mm; margin: 0; }</style>
   </head>
   <body>
 
@@ -447,9 +434,9 @@
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
                 اطبع بالبلوتوث
               </button>
-              <button class="btn btn-ghost btn-block" id="printBtn" style="margin-top:10px;">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
-                طباعة عبر النظام (USB)
+              <button class="btn btn-ghost btn-block" id="saveBtn" style="margin-top:10px;">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+                حفظ بدون طباعة
               </button>
             </section>
           </div>
@@ -467,7 +454,7 @@
         <!-- Records -->
         <section class="card">
           <h2><span class="dot"></span>سجل الصيانات</h2>
-          <p class="hint">كل طباعة تنحفظ هنا ويا اسم اللي طبعها ووقتها. اضغط على أي عملية حتى تشوف تفاصيلها.</p>
+          <p class="hint">كل ملصق ينطبع أو ينحفظ بدون طباعة ينحفظ هنا ويا اسم اللي سوّاه ووقته. اضغط على أي عملية حتى تشوف تفاصيلها.</p>
           <div class="stats">
             <div class="stat"><div class="v" id="statToday">0</div><div class="k">صيانات اليوم</div></div>
             <div class="stat"><div class="v" id="statTotal">0</div><div class="k">مجموع الصيانات</div></div>
@@ -484,7 +471,6 @@
       </div>
     </div>
 
-    <div id="printArea" aria-hidden="true"></div>
     <div id="toast" class="toast hidden"></div>
 
     <script>
@@ -626,21 +612,7 @@
         $("nextNumLbl").textContent = pad4(getNext());
         $("previewBox").innerHTML = labelHTML(formData());
       }
-      function setPageSize(sizeKey){
-        var sz = SIZES[sizeKey];
-        $("pageStyle").textContent = "@page { size: " + sz.w + "mm " + sz.h + "mm; margin: 0; }";
-      }
-
       /* ================= Printing ================= */
-      function doPrint(d, copies){
-        var html = "";
-        for(var i=0;i<copies;i++) html += labelHTML(d);
-        $("printArea").innerHTML = html;
-        setPageSize(d.size);
-        window.print();
-        setTimeout(function(){ setPageSize(state.size); }, 400);
-      }
-
       function savePrintRecord(d, method, copies){
         var me = currentUser();
         var rec = Object.assign({}, d, {
@@ -657,43 +629,35 @@
         return rec;
       }
 
-      function validateForm(){
+      function validateForm(requireNote){
         var customer = $("fCustomer").value.trim();
         var phone = $("fPhone").value.trim();
-        if(!customer || !phone){
-          showFormErr("عبّي اسم الزبون ورقم الهاتف على الأقل قبل الطباعة.");
+        var problem = $("fProblem").value.trim();
+        if(!customer || !phone || (requireNote && !problem)){
+          showFormErr(requireNote
+            ? "عبّي اسم الزبون ورقم الهاتف والملاحظة (العمل المطلوب) قبل الحفظ."
+            : "عبّي اسم الزبون ورقم الهاتف على الأقل قبل الطباعة.");
           return false;
         }
         $("formErr").classList.add("hidden");
         return true;
       }
 
-      /* Secondary path: browser print dialog (USB system printer). The button
-         is disabled while the print dialog is open so it can't be double-fired. */
-      var sysPrintBusy = false;
-      function onSystemPrintClick(){
+      /* Save without printing: stores the current label straight into the
+         records with the distinct method "noprint" — nothing is sent to the
+         printer and no printer connection is needed. The record can still
+         be reprinted later from the records via Bluetooth as usual. */
+      function onSaveNoPrint(){
         var me = currentUser();
         if(!me){ showAuth(); return; }
-        if(sysPrintBusy) return;
-        if(!validateForm()) return;
-        var btn = $("printBtn"), orig = btn.innerHTML;
-        sysPrintBusy = true;
-        btn.innerHTML = spinHTML("جارٍ فتح نافذة الطباعة…"); btn.disabled = true;
-        var restore = function(){
-          if(!sysPrintBusy) return;
-          sysPrintBusy = false; btn.innerHTML = orig; btn.disabled = false;
-          window.removeEventListener("afterprint", restore);
-        };
-        window.addEventListener("afterprint", restore);
-        setTimeout(restore, 3000);
+        if(!validateForm(true)) return;
         var n = getNext();
         var d = formData(n);
-        savePrintRecord(d, "system", state.copies);
+        savePrintRecord(d, "noprint", state.copies);
         lsSet(LS.next, n + 1);
-        doPrint(d, state.copies);
         renderRecords();
-        updatePreview();
-        toast("انبعت الملصق " + d.num + " لطباعة النظام وانحفظ بالسجل باسم " + me.name);
+        newLabel();
+        toast("انحفظ الملصق " + d.num + " بالسجل بدون طباعة باسم " + me.name);
       }
 
       /* Print-button loading guard: from the first tap until the send ends
@@ -758,45 +722,47 @@
         }).then(function(){ bt.busy = false; });
       }
 
+      /* Reprint is Bluetooth-only. If the printer isn't connected yet, it
+         connects first (same flow as the main print button), then sends. */
       function reprint(num){
         var me = currentUser();
         if(!me){ showAuth(); return; }
         var recs = getRecords(), rec = null, i;
         for(i=0;i<recs.length;i++) if(recs[i].num === num) rec = recs[i];
         if(!rec) return;
+        if(bt.busy) return;
+        if(!btSupported()){
+          btErr("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز.");
+          toast("إعادة الطباعة تحتاج بلوتوث الويب بمتصفح Chrome");
+          return;
+        }
         rec.reprints = rec.reprints || [];
         rec.printedByLabel = labelByIdName(me.id, me.name);
-        if(btConnected()){
-          if(bt.busy) return;
-          bt.busy = true;
-          var rpBtn = document.querySelector('button[data-act="reprint"][data-num="' + num + '"]');
-          var rpOrig = rpBtn ? rpBtn.innerHTML : "";
-          if(rpBtn){ rpBtn.innerHTML = spinHTML("جارٍ الإرسال 0%…"); rpBtn.disabled = true; }
+        bt.busy = true;
+        var rpBtn = document.querySelector('button[data-act="reprint"][data-num="' + num + '"]');
+        var rpOrig = rpBtn ? rpBtn.innerHTML : "";
+        if(rpBtn){ rpBtn.innerHTML = spinHTML(btConnected() ? "جارٍ الإرسال 0%…" : "جارٍ الاتصال…"); rpBtn.disabled = true; }
+        var ensure = btConnected() ? Promise.resolve() : btConnect();
+        ensure.then(function(){
           btProgress(0, "جارٍ تجهيز إعادة الطباعة…");
-          btPrintData(rec, rec.copies || 1, function(fr){
+          return btPrintData(rec, rec.copies || 1, function(fr){
             var pct = Math.round(fr * 100);
             btProgress(fr, "جارٍ إرسال الملصق إلى الطابعة… " + pct + "%");
             if(rpBtn) rpBtn.innerHTML = spinHTML("جارٍ الإرسال " + pct + "%…");
-          }).then(function(){
-            rec.reprints.push({ by: me.name, byId: me.id, at: new Date().toISOString(), method: "bluetooth" });
-            saveRecords(recs);
-            renderRecords();
-            btProgress(1, "تمت إعادة الطباعة بالبلوتوث");
-            setTimeout(function(){ btProgress(null); }, 3500);
-            toast("أعدت طباعة الملصق " + num + " بالبلوتوث باسم " + me.name);
-          }).catch(function(e){
-            btProgress(null);
-            if(rpBtn){ rpBtn.innerHTML = rpOrig; rpBtn.disabled = false; }
-            btErr(btErrText(e));
-            toast("فشلت إعادة الطباعة بالبلوتوث — ما انسجلت بالسجل");
-          }).then(function(){ bt.busy = false; });
-        } else {
-          rec.reprints.push({ by: me.name, byId: me.id, at: new Date().toISOString(), method: "system" });
+          });
+        }).then(function(){
+          rec.reprints.push({ by: me.name, byId: me.id, at: new Date().toISOString(), method: "bluetooth" });
           saveRecords(recs);
-          doPrint(rec, rec.copies || 1);
           renderRecords();
-          toast("أعدت طباعة الملصق " + num + " عبر النظام باسم " + me.name);
-        }
+          btProgress(1, "تمت إعادة الطباعة بالبلوتوث");
+          setTimeout(function(){ btProgress(null); }, 3500);
+          toast("أعدت طباعة الملصق " + num + " بالبلوتوث باسم " + me.name);
+        }).catch(function(e){
+          btProgress(null);
+          if(rpBtn){ rpBtn.innerHTML = rpOrig; rpBtn.disabled = false; }
+          if(!(e && e._btShown)) btErr(btErrText(e));
+          toast("فشلت إعادة الطباعة بالبلوتوث — ما انسجلت بالسجل");
+        }).then(function(){ bt.busy = false; });
       }
 
       function deleteRecord(num){
@@ -1130,6 +1096,9 @@
       }
 
       /* ================= Records UI ================= */
+      function methodLabel(m){
+        return m === "bluetooth" ? "بلوتوث" : m === "noprint" ? "بدون طباعة" : m === "system" ? "نظام (USB)" : "—";
+      }
       function renderUserFilter(){
         var sel = $("userFilter"), cur = sel.value;
         var out = ['<option value="">كل المستخدمين</option>'];
@@ -1148,7 +1117,7 @@
         var todayCount = 0, printCount = 0, i;
         for(i=0;i<recs.length;i++){
           if(String(recs[i].printedAt).slice(0,10) === today) todayCount++;
-          printCount += 1 + (recs[i].reprints ? recs[i].reprints.length : 0);
+          printCount += (recs[i].method === "noprint" ? 0 : 1) + (recs[i].reprints ? recs[i].reprints.length : 0);
         }
         $("statToday").textContent = todayCount;
         $("statTotal").textContent = recs.length;
@@ -1173,7 +1142,7 @@
 
         var box = $("recordsList");
         if(recs.length === 0){
-          box.innerHTML = '<div class="empty">السجل فارغ بعد.<br/>أول ملصق تطبعونه راح ينحفظ هنا ويا اسم اللي طبعه.</div>';
+          box.innerHTML = '<div class="empty">السجل فارغ بعد.<br/>أول ملصق تطبعونه أو تحفظونه راح يظهر هنا ويا اسم اللي سوّاه.</div>';
           return;
         }
         if(list.length === 0){
@@ -1183,8 +1152,11 @@
         box.innerHTML = list.map(function(r){
           var evs = "";
           (r.reprints || []).forEach(function(ev){
-            evs += '<div class="ev">↺ إعادة طباعة — بواسطة <b>'+esc(labelByIdName(ev.byId, ev.by))+'</b> — '+esc(fmtDateTime(ev.at))+(ev.method ? ' — '+(ev.method === "bluetooth" ? "بلوتوث" : "نظام USB") : '')+'</div>';
+            evs += '<div class="ev">↺ إعادة طباعة — بواسطة <b>'+esc(labelByIdName(ev.byId, ev.by))+'</b> — '+esc(fmtDateTime(ev.at))+(ev.method ? ' — '+methodLabel(ev.method) : '')+'</div>';
           });
+          var origEv = r.method === "noprint"
+            ? '<div class="ev">حُفظ بدون طباعة — بواسطة <b>'+esc(labelByIdName(r.printedById, r.printedBy))+'</b> — '+esc(fmtDateTime(r.printedAt))+'</div>'
+            : '<div class="ev">🖨 الطبعة الأصلية — بواسطة <b>'+esc(labelByIdName(r.printedById, r.printedBy))+'</b> — '+esc(fmtDateTime(r.printedAt))+(r.method ? ' — '+methodLabel(r.method) : '')+'</div>';
           var detail =
             '<div class="rec-detail hidden" id="det-'+r.num+'">' +
               '<div><span class="k">الهاتف: </span>'+esc(r.phone || "—")+'</div>' +
@@ -1192,8 +1164,8 @@
               '<div class="full"><span class="k">الملاحظة (العمل المطلوب): </span>'+esc(r.problem || "—")+'</div>' +
               '<div class="full"><span class="k">ملاحظات: </span>'+esc(r.notes || "—")+'</div>' +
               '<div class="full"><span class="k">مقاس الملصق: </span><span dir="ltr">'+esc(r.size.replace("x","×"))+'mm</span> — <span class="k">النسخ: </span>'+(r.copies || 1)+'</div>' +
-              '<div><span class="k">طريقة الطباعة: </span>'+(r.method === "bluetooth" ? "بلوتوث" : r.method === "system" ? "نظام (USB)" : "—")+'</div>' +
-              '<div class="ev-list"><div class="ev">🖨 الطبعة الأصلية — بواسطة <b>'+esc(labelByIdName(r.printedById, r.printedBy))+'</b> — '+esc(fmtDateTime(r.printedAt))+(r.method ? ' — '+(r.method === "bluetooth" ? "بلوتوث" : "نظام USB") : '')+'</div>'+evs+'</div>' +
+              '<div><span class="k">طريقة الطباعة: </span>'+methodLabel(r.method)+'</div>' +
+              '<div class="ev-list">'+origEv+evs+'</div>' +
             '</div>';
           return '<div class="rec">' +
             '<div class="rec-top">' +
@@ -1202,8 +1174,8 @@
                 '<div class="c">'+esc(r.customer || "—")+'</div>' +
                 '<div class="d">'+(r.problem ? esc(r.problem) : "—")+'</div>' +
               '</div>' +
-              '<div class="rec-meta">طُبع بواسطة <span class="by-badge">'+esc(labelByIdName(r.printedById, r.printedBy))+'</span>' +
-                (r.method ? ' <span class="by-badge '+(r.method === "bluetooth" ? "" : "re")+'">'+(r.method === "bluetooth" ? "بلوتوث" : "نظام USB")+'</span>' : '') +
+              '<div class="rec-meta">'+(r.method === "noprint" ? "حُفظ بواسطة" : "طُبع بواسطة")+' <span class="by-badge">'+esc(labelByIdName(r.printedById, r.printedBy))+'</span>' +
+                (r.method ? ' <span class="by-badge '+(r.method === "bluetooth" ? "" : "re")+'">'+methodLabel(r.method)+'</span>' : '') +
                 ((r.reprints && r.reprints.length) ? ' <span class="by-badge re">أُعيدت طباعتها '+r.reprints.length+' مرة</span>' : '') +
                 '<br/>'+esc(fmtDateTime(r.printedAt))+'</div>' +
             '</div>' + detail +
@@ -1365,7 +1337,7 @@
           state.copies = Math.min(9, state.copies + 1); $("copVal").textContent = state.copies;
         });
 
-        $("printBtn").addEventListener("click", onSystemPrintClick);
+        $("saveBtn").addEventListener("click", onSaveNoPrint);
         $("btPrintBtn").addEventListener("click", onBtPrintClick);
         $("btConnectBtn").addEventListener("click", function(){ btConnect().catch(function(){}); });
         $("btReconnectBtn").addEventListener("click", function(){ btReconnect(); });
@@ -1438,7 +1410,6 @@
           }
         });
 
-        setPageSize(state.size);
         if(currentUser()) showApp(); else showAuth();
       });
     </script>
