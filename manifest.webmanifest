@@ -1,0 +1,19 @@
+{
+ "name": "طباعة ملصق صيانة",
+ "short_name": "ملصق صيانة",
+ "start_url": ".",
+ "scope": ".",
+ "display": "standalone",
+ "dir": "rtl",
+ "lang": "ar",
+ "background_color": "#0d1526",
+ "theme_color": "#0d1526",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}
