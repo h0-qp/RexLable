@@ -656,7 +656,10 @@
             var was = syncState.ready;
             syncState.ready = true;
             if(currentUser()){ renderRecords(); updatePreview(); }
-            if(!was) toast("السجل المشترك مفعّل ✓ — نفس السجل والترقيم على كل الأجهزة");
+            if(!was && !lsGet("syn_activated_seen", false)){
+              lsSet("syn_activated_seen", true);
+              toast("السجل المشترك مفعّل ✓ — نفس السجل والترقيم على كل الأجهزة");
+            }
           }
         }).catch(function(){ /* offline or store not connected yet: stay local, retry later */ })
         .then(function(){ syncState.busy = false; });
