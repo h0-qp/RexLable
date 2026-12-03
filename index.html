@@ -285,7 +285,7 @@
     .site-tabs a{ flex:1; max-width:240px; text-align:center; padding:11px 0; border-radius:12px; background:#1a2534; color:#9aa7b8; border:1px solid #2a3342; font-size:17px; font-weight:800; text-decoration:none; font-family:inherit; }
     .site-tabs a.on{ background:#f5a623; color:#1a1206; border-color:#f5a623; }
   </style>
-</head>
+  </head>
   <body>
     <nav class="site-tabs"><div class="site-tabs-in">
         <a href="index.html" class="on">صيانة</a>
@@ -303,29 +303,17 @@
         <!-- Login -->
         <div id="loginBox">
           <h1>تسجيل الدخول</h1>
-          <p class="sub">اختر حسابك من القائمة. أول مرة تدخل بيها تفعّل حسابك وتختار رمزك السري بنفسك، وبعدها تدخل بنفس الرمز. كل ملصق ينطبع ينختم برقمك واسمك بالسجل.</p>
+          <p class="sub">اختر حسابك من القائمة ثم اكتب رمز الدخول الخاص بيك — ما ينفتح أي حساب بدون رمزه. كل ملصق ينطبع ينختم برقمك واسمك بالسجل.</p>
           <div id="loginErr" class="auth-err hidden"></div>
           <div class="fld">
             <label>اختر حسابك</label>
             <div class="user-pick" id="userPick" style="flex-direction:column; align-items:stretch; flex-wrap:nowrap;"></div>
           </div>
-          <!-- First-time activation -->
-          <div id="activateBox" class="hidden">
+          <!-- Code login -->
+          <div id="pinBox">
             <div class="fld">
-              <label for="actPin">تفعيل أول مرة — اختر رمزك السري (PIN) <span class="req">*</span></label>
-              <input class="inp" id="actPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="٤ أرقام على الأقل — احفظه زين" />
-            </div>
-            <div class="fld">
-              <label for="actPin2">تأكيد الرمز <span class="req">*</span></label>
-              <input class="inp" id="actPin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابة الرمز" />
-            </div>
-            <button class="btn btn-accent btn-block btn-big" id="activateBtn">تفعيل الحساب والدخول</button>
-          </div>
-          <!-- PIN login -->
-          <div id="pinBox" class="hidden">
-            <div class="fld">
-              <label for="loginPin">الرمز السري (PIN)</label>
-              <input class="inp" id="loginPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="رمزك السري" />
+              <label for="loginPin">رمز الدخول <span class="req">*</span></label>
+              <input class="inp" id="loginPin" type="password" inputmode="text" autocomplete="current-password" autocapitalize="characters" autocorrect="off" spellcheck="false" dir="ltr" style="text-align:left; letter-spacing:2px;" placeholder="PD•••" />
             </div>
             <button class="btn btn-accent btn-block btn-big" id="loginBtn">دخول</button>
           </div>
@@ -456,7 +444,7 @@
         <!-- Accounts (admin only) -->
         <section class="card hidden" id="accountsCard">
           <h2><span class="dot"></span>حسابات المستخدمين</h2>
-          <p class="hint">حسابات المحل الستة جاهزة وثابتة بالأرقام. «إعادة تعيين الرمز» تمسح رمز الحساب الحالي، وصاحبه يفعّله برمز جديد من شاشة الدخول بآخر دخول له.</p>
+          <p class="hint">حسابات المحل الستة ثابتة بالأرقام ولكل حساب رمز دخول خاص بيه. «إعادة تعيين الرمز» ترجع رمز الحساب إلى رمزه الأصلي المخصص له.</p>
           <div id="accMsg" class="ok-msg hidden"></div>
           <div id="accErr" class="auth-err hidden"></div>
           <div id="usersList"></div>
@@ -491,25 +479,47 @@
       function lsGet(k, dflt){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : dflt; }catch(e){ return dflt; } }
       function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 
-      /* Fixed shop accounts — numbers are permanent IDs. No PIN exists in code:
-         each account starts un-activated (pinHash null) and its owner sets
-         their own PIN at first login. Only the hash is ever stored. */
+      /* Fixed shop accounts — numbers are permanent IDs. Actual admin
+         privileges (role) stay with Hussein (id 1) exactly as before; the
+         displayed title is deliberately separate from role: Yusuf (id 2)
+         carries the «مدير» title/badge in the UI while his role stays
+         regular staff, and Hussein is displayed as «موظف».
+         Each account has a fixed access code
+         (PD + 3 digits) assigned by the owner. Only the SHA-256 hashes of the
+         codes live here (same "syn-salt::" scheme as hashPin) — the plaintext
+         codes are never shown in the UI. Any self-chosen PIN stored by the old
+         activation flow is ignored: getUsers() always forces the fixed hash. */
+      var FIXED_HASHES = {
+        1: "sha256:69d06192458016e3fb601026ffe968fe3cdcb228cb63037e1bedda8141db7194",
+        2: "sha256:4090ffb7cae69853c4baf72d3c5a1af9dd686d093620a1702c2b9bddac951e10",
+        3: "sha256:680ca1e1316070382030cb153d5b9e209181782e11a434076d9780afc173467d",
+        4: "sha256:ef6275d85eda70ae61398a8ea35b555e2847434c8a6c7b7bb6a230449461fcbf",
+        5: "sha256:23613cb3b89806443122ff1a7bb91ba4a726d285a071ef6c676afca91f200870",
+        6: "sha256:2cab2de1b55d8df9ae345a4f4153df39435df3b1371a7d8b77411d89687b7226"
+      };
       var SEED_USERS = [
-        { id:1, name:"حسين", role:"admin", title:"مدير" },
-        { id:2, name:"يوسف", role:"staff", title:"موظف" },
+        { id:1, name:"حسين", role:"admin", title:"موظف" },
+        { id:2, name:"يوسف", role:"staff", title:"مدير" },
         { id:3, name:"علي", role:"staff", title:"موظف" },
         { id:4, name:"محمد", role:"staff", title:"موظف" },
         { id:5, name:"عباس", role:"staff", title:"موظف" },
         { id:6, name:"فاطمة", role:"staff", title:"موظفة" }
       ];
+      /* Auth scheme version: bump invalidates sessions opened under the old
+         self-chosen-PIN flow, so the first run after this change always
+         asks for the new fixed code. */
+      var AUTH_VERSION = 2;
+      (function ensureAuthVersion(){
+        if(lsGet("syn_authver", 0) !== AUTH_VERSION){
+          lsSet(LS.session, null);
+          lsSet("syn_authver", AUTH_VERSION);
+        }
+      })();
       function getUsers(){
-        var stored = lsGet(LS.users, null);
-        var byName = {};
-        if(Array.isArray(stored)) stored.forEach(function(u){ if(u && u.name) byName[u.name] = u; });
         var users = SEED_USERS.map(function(s){
-          var old = byName[s.name];
-          return { id:s.id, name:s.name, role:s.role, title:s.title, pinHash:(old && old.pinHash) ? old.pinHash : null };
+          return { id:s.id, name:s.name, role:s.role, title:s.title, pinHash: FIXED_HASHES[s.id] };
         });
+        var stored = lsGet(LS.users, null);
         if(JSON.stringify(stored) !== JSON.stringify(users)) lsSet(LS.users, users);
         return users;
       }
@@ -913,6 +923,8 @@
       }
 
       function deleteRecord(num){
+        var me = currentUser();
+        if(!me || me.role !== "admin"){ toast("حذف السجلات صلاحية المدير فقط"); return; }
         var recs = getRecords().filter(function(r){ return r.num !== num; });
         saveRecords(recs);
         syncDeleteRecord(num);
@@ -1297,6 +1309,8 @@
           box.innerHTML = '<div class="empty">ماكو نتائج مطابقة للبحث أو الفلتر.</div>';
           return;
         }
+        var meNow = currentUser();
+        var isAdmin = !!(meNow && meNow.role === "admin");
         box.innerHTML = list.map(function(r){
           var evs = "";
           (r.reprints || []).forEach(function(ev){
@@ -1330,7 +1344,7 @@
             '<div class="rec-actions">' +
               '<button class="btn btn-ghost btn-sm" data-act="toggle" data-num="'+r.num+'">التفاصيل</button>' +
               '<button class="btn btn-accent btn-sm" data-act="reprint" data-num="'+r.num+'">إعادة طباعة</button>' +
-              '<button class="btn btn-danger btn-sm" data-act="del" data-num="'+r.num+'">حذف</button>' +
+              (isAdmin ? '<button class="btn btn-danger btn-sm" data-act="del" data-num="'+r.num+'">حذف</button>' : '') +
             '</div>' +
           '</div>';
         }).join("");
@@ -1347,14 +1361,13 @@
               if(ev.byId === u.id || (ev.byId == null && ev.by === u.name)) count++;
             });
           });
-          var active = !!u.pinHash;
           return '<div class="u-row">' +
             '<span class="unum-badge">'+u.id+'</span>' +
             '<span class="nm">'+esc(u.name)+'</span>' +
-            '<span class="role-tag '+(u.role === "admin" ? "admin" : "staff")+'">'+esc(u.title || (u.role === "admin" ? "مدير" : "موظف"))+'</span>' +
-            '<span class="role-tag '+(active ? "on" : "off")+'">'+(active ? "مفعّل" : "بانتظار التفعيل")+'</span>' +
+            '<span class="role-tag '+(u.title === "مدير" ? "admin" : "staff")+'">'+esc(u.title || "موظف")+'</span>' +
+            '<span class="role-tag on">محمي برمز دخول</span>' +
             '<span style="font-size:12.5px; color:var(--faint); font-weight:700;">طبعاته: '+count+'</span>' +
-            (active ? '<button class="btn btn-danger btn-sm" data-reset-user="'+u.id+'">إعادة تعيين الرمز</button>' : '') +
+            '<button class="btn btn-danger btn-sm" data-reset-user="'+u.id+'">إعادة تعيين الرمز</button>' +
           '</div>';
         }).join("");
       }
@@ -1363,10 +1376,10 @@
         var users = getUsers(), target = null;
         users.forEach(function(u){ if(u.id === id) target = u; });
         if(!target) return;
-        target.pinHash = null;
+        target.pinHash = FIXED_HASHES[id];
         saveUsers(users);
         var msg = $("accMsg");
-        msg.textContent = "انمسح رمز «" + target.name + "» — يكدر يفعّل حسابه برمز جديد من شاشة الدخول.";
+        msg.textContent = "رجع رمز «" + target.name + "» إلى رمزه الأصلي المخصص له.";
         msg.classList.remove("hidden");
         renderUsers();
         toast("أعدت تعيين رمز " + target.name);
@@ -1388,19 +1401,11 @@
           state.loginPick = users.length ? users[0].id : null;
         }
         $("userPick").innerHTML = users.map(function(u){
-          var active = !!u.pinHash;
           return '<button class="user-chip'+(u.id === state.loginPick ? " sel" : "")+'" data-pick="'+u.id+'">'+
             '<span class="unum">'+u.id+'</span>'+
-            '<span>'+esc(u.name)+' <span class="role">• '+esc(u.title || (u.role === "admin" ? "مدير" : "موظف"))+'</span></span>'+
-            '<span class="ustatus'+(active ? " on" : "")+'">'+(active ? "مفعّل" : "بانتظار التفعيل")+'</span></button>';
+            '<span>'+esc(u.name)+' <span class="role">• '+esc(u.title || "موظف")+'</span></span>'+
+            '<span class="ustatus on">محمي برمز</span></button>';
         }).join("");
-        updateAuthPanels();
-      }
-      function updateAuthPanels(){
-        var u = selectedUser();
-        var active = !!(u && u.pinHash);
-        $("activateBox").classList.toggle("hidden", active);
-        $("pinBox").classList.toggle("hidden", !active);
       }
       function showApp(){
         var me = currentUser();
@@ -1408,7 +1413,7 @@
         $("authView").classList.add("hidden");
         $("appView").classList.remove("hidden");
         $("whoName").textContent = labelByIdName(me.id, me.name);
-        $("whoRole").textContent = me.role === "admin" ? "مدير — صلاحيات كاملة" : (me.title || "موظف");
+        $("whoRole").textContent = me.title || "موظف";
         $("whoAvatar").textContent = me.name.trim().charAt(0) || "؟";
         $("accountsBtn").style.display = me.role === "admin" ? "" : "none";
         if(me.role !== "admin") $("accountsCard").classList.add("hidden");
@@ -1417,34 +1422,16 @@
         syncNow();
         if(me.role === "admin") renderUsers();
       }
-      function doActivate(){
-        var err = $("loginErr");
-        err.classList.add("hidden");
-        var u = selectedUser();
-        if(!u){ err.textContent = "اختر حسابك أولاً."; err.classList.remove("hidden"); return; }
-        var pin = $("actPin").value, pin2 = $("actPin2").value;
-        if(!pin || pin.length < 4){ err.textContent = "الرمز لازم ٤ خانات على الأقل."; err.classList.remove("hidden"); return; }
-        if(pin !== pin2){ err.textContent = "الرمز وتأكيده مو متطابقين."; err.classList.remove("hidden"); return; }
-        hashPin(pin).then(function(h){
-          var users = getUsers();
-          users.forEach(function(x){ if(x.id === u.id) x.pinHash = h; });
-          saveUsers(users);
-          lsSet(LS.session, u.id);
-          $("actPin").value = ""; $("actPin2").value = "";
-          showApp();
-          toast("انفعّل حسابك — أهلاً " + u.name);
-        });
-      }
       function doLogin(){
         var err = $("loginErr");
         err.classList.add("hidden");
         var u = selectedUser();
-        var pin = $("loginPin").value;
+        var pin = $("loginPin").value.trim().toUpperCase();
         if(!u){ err.textContent = "اختر حسابك أولاً."; err.classList.remove("hidden"); return; }
-        if(!u.pinHash){ updateAuthPanels(); return; }
+        if(!pin){ err.textContent = "اكتب رمز الدخول الخاص بحسابك."; err.classList.remove("hidden"); return; }
         hashPin(pin).then(function(h){
           if(h !== u.pinHash){
-            err.textContent = "الرمز غلط. حاول مرة ثانية.";
+            err.textContent = "الرمز غلط — هذا مو رمز حساب «" + u.name + "». حاول مرة ثانية.";
             err.classList.remove("hidden");
             return;
           }
@@ -1521,18 +1508,16 @@
           }
         });
 
-        $("activateBtn").addEventListener("click", doActivate);
         $("loginBtn").addEventListener("click", doLogin);
         $("loginPin").addEventListener("keydown", function(e){ if(e.key === "Enter") doLogin(); });
-        $("actPin2").addEventListener("keydown", function(e){ if(e.key === "Enter") doActivate(); });
         $("userPick").addEventListener("click", function(e){
           var b = e.target.closest("[data-pick]");
           if(!b) return;
           state.loginPick = parseInt(b.getAttribute("data-pick"), 10);
           $("loginErr").classList.add("hidden");
+          $("loginPin").value = "";
           renderUserPick();
-          var u = selectedUser();
-          if(u && u.pinHash) $("loginPin").focus(); else $("actPin").focus();
+          $("loginPin").focus();
         });
 
         $("logoutBtn").addEventListener("click", logout);
