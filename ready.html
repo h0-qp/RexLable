@@ -145,9 +145,19 @@
   <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1526">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <style>
+      .site-tabs{ display:flex; gap:8px; }
+      .site-tabs a{ flex:1; text-align:center; padding:12px 0; border-radius:12px; background:#232c3b; color:var(--muted); border:1px solid var(--line); font-size:17px; font-weight:800; text-decoration:none; }
+      .site-tabs a.on{ background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+    </style>
 </head>
   <body>
     <main>
+      <nav class="site-tabs">
+        <a href="index.html">صيانة</a>
+        <a href="warranty.html">ضمان</a>
+        <a href="ready.html" class="on">جاهز</a>
+      </nav>
       <h1>ملصق جاهز</h1>
 
       <div class="card">

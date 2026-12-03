@@ -279,8 +279,19 @@
       .label .l-meta b{ font-weight:900; }
 
     </style>
-  </head>
+    <style>
+    .site-tabs{ background:#111922; border-bottom:1px solid #2a3342; padding:10px 16px; position:sticky; top:0; z-index:200; }
+    .site-tabs-in{ display:flex; gap:8px; max-width:1240px; margin:0 auto; }
+    .site-tabs a{ flex:1; max-width:240px; text-align:center; padding:11px 0; border-radius:12px; background:#1a2534; color:#9aa7b8; border:1px solid #2a3342; font-size:17px; font-weight:800; text-decoration:none; font-family:inherit; }
+    .site-tabs a.on{ background:#f5a623; color:#1a1206; border-color:#f5a623; }
+  </style>
+</head>
   <body>
+    <nav class="site-tabs"><div class="site-tabs-in">
+        <a href="index.html" class="on">صيانة</a>
+        <a href="warranty.html">ضمان</a>
+        <a href="ready.html">جاهز</a>
+    </div></nav>
 
     <!-- ===================== AUTH ===================== -->
     <div id="authView" class="auth-wrap screen">
