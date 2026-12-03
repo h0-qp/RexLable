@@ -513,7 +513,10 @@
         if(JSON.stringify(stored) !== JSON.stringify(users)) lsSet(LS.users, users);
         return users;
       }
-      function saveUsers(u){ lsSet(LS.users, u); }
+      function saveUsers(u){
+        lsSet(LS.users, u);
+        syncPushUsers(u);
+      }
       function userById(id){
         var us = getUsers();
         for(var i=0;i<us.length;i++) if(us[i].id === id) return us[i];
@@ -529,6 +532,134 @@
         var id = lsGet(LS.session, null);
         if(id == null) return null;
         return userById(id);
+      }
+
+      /* ================= Shared sync — one log for every device =================
+         Once the site's online store is reachable, it is the source of
+         truth: records, staff PIN hashes and the label counter live
+         there, so every phone/PC at the shop sees the same log and the
+         same next number. localStorage remains the on-device cache and
+         the offline fallback — printing never blocks on the network;
+         anything saved while offline waits in an outbox and is pushed
+         on the next successful sync. */
+      var SYNC_URL = "api/sync";
+      var OUTBOX_KEY = "syn_outbox";
+      var syncState = { ready:false, busy:false };
+      function getOutbox(){ var o = lsGet(OUTBOX_KEY, []); return Array.isArray(o) ? o : []; }
+      function setOutbox(o){ lsSet(OUTBOX_KEY, o); }
+      function outboxPush(op){ var o = getOutbox(); o.push(op); setOutbox(o); }
+      function syncFetch(body){
+        return fetch(SYNC_URL, {
+          method: body ? "POST" : "GET",
+          headers: body ? { "Content-Type":"application/json" } : {},
+          body: body ? JSON.stringify(body) : undefined
+        }).then(function(r){
+          if(r.status === 501) throw new Error("nostore");
+          if(!r.ok) throw new Error("http " + r.status);
+          return r.json();
+        });
+      }
+      function syncPushUsers(users){
+        if(syncState.ready){
+          syncFetch({ action:"users", users: users }).catch(function(){ outboxPush({ type:"users" }); });
+        } else outboxPush({ type:"users" });
+      }
+      function syncPushRecord(rec, isUpdate){
+        var op = { type: isUpdate ? "update" : "add", record: rec };
+        if(syncState.ready){
+          syncFetch({ action: op.type, record: rec }).catch(function(){ outboxPush(op); });
+        } else outboxPush(op);
+      }
+      function syncDeleteRecord(num){
+        if(syncState.ready){
+          syncFetch({ action:"del", num: num }).catch(function(){ outboxPush({ type:"del", num: num }); });
+        } else outboxPush({ type:"del", num: num });
+      }
+      /* Next label number: from the shared counter when synced
+         (atomic — two devices can never take the same number),
+         otherwise the local counter, exactly as before. */
+      function allocNum(){
+        if(!syncState.ready) return Promise.resolve(getNext());
+        return syncFetch({ action:"alloc", floor: getNext() }).then(function(r){
+          if(r && r.ok && typeof r.num === "number"){ lsSet(LS.next, r.num + 1); return r.num; }
+          throw new Error("alloc");
+        }).catch(function(){
+          syncState.ready = false;
+          return getNext();
+        });
+      }
+      function orderedOps(ops){
+        var adds = [], rest = [], users = null;
+        ops.forEach(function(o){
+          if(o.type === "add") adds.push(o);
+          else if(o.type === "users") users = o;
+          else rest.push(o);
+        });
+        adds.sort(function(a, b){ return String(a.record.printedAt) < String(b.record.printedAt) ? -1 : 1; });
+        var out = adds.concat(rest);
+        if(users) out.push(users);
+        return out;
+      }
+      function flushOps(ops){
+        var i = 0;
+        function step(){
+          if(i >= ops.length) return Promise.resolve();
+          var op = ops[i];
+          var body = op.type === "add" ? { action:"add", record: op.record }
+                   : op.type === "update" ? { action:"update", record: op.record }
+                   : op.type === "del" ? { action:"del", num: op.num }
+                   : { action:"users", users: getUsers() };
+          return syncFetch(body).then(function(){ i++; return step(); });
+        }
+        return step().catch(function(e){
+          var remaining = ops.slice(i).filter(function(o){ return !o._seed; });
+          setOutbox(remaining);
+          throw e;
+        });
+      }
+      function mergeServerUsers(serverUsers){
+        var local = getUsers();
+        var byId = {};
+        (serverUsers || []).forEach(function(u){ if(u && u.id != null) byId[u.id] = u; });
+        var changed = false, upload = false;
+        var merged = local.map(function(u){
+          var s = byId[u.id], pin = u.pinHash;
+          if(s && s.pinHash){ if(s.pinHash !== u.pinHash){ pin = s.pinHash; changed = true; } }
+          else if(u.pinHash) upload = true;
+          return { id:u.id, name:u.name, role:u.role, title:u.title, pinHash: pin };
+        });
+        return { users: merged, changed: changed, upload: upload };
+      }
+      function syncNow(){
+        if(syncState.busy) return;
+        syncState.busy = true;
+        syncFetch(null).then(function(st){
+          if(!st || !st.ok) throw new Error("bad state");
+          var serverNums = {};
+          (st.records || []).forEach(function(r){ serverNums[r.num] = true; });
+          var seed = getRecords().filter(function(r){ return !serverNums[r.num]; })
+            .map(function(r){ return { type:"add", record: r, _seed: true }; });
+          var ops = orderedOps(seed.concat(getOutbox()));
+          return flushOps(ops).then(function(){
+            if(Array.isArray(st.users)){
+              var m = mergeServerUsers(st.users);
+              if(m.changed) lsSet(LS.users, m.users);
+              if(m.upload) return syncFetch({ action:"users", users: m.users }).catch(function(){ outboxPush({ type:"users" }); });
+            }
+          });
+        }).then(function(){
+          return syncFetch(null);
+        }).then(function(st2){
+          if(st2 && st2.ok){
+            saveRecords(st2.records || []);
+            if(typeof st2.next === "number") lsSet(LS.next, Math.max(st2.next, getNext()));
+            var was = syncState.ready;
+            syncState.ready = true;
+            if(currentUser()){ renderRecords(); updatePreview(); }
+            if(!was) toast("السجل المشترك مفعّل ✓ — نفس السجل والترقيم على كل الأجهزة");
+          }
+        }).catch(function(){ /* offline or store not connected yet: stay local, retry later */ })
+        .then(function(){ syncState.busy = false; });
       }
 
       /* ================= PIN hashing (SHA-256) ================= */
@@ -637,6 +768,7 @@
         var recs = getRecords();
         recs.unshift(rec);
         saveRecords(recs);
+        syncPushRecord(rec, false);
         return rec;
       }
 
@@ -662,13 +794,14 @@
         var me = currentUser();
         if(!me){ showAuth(); return; }
         if(!validateForm(true)) return;
-        var n = getNext();
-        var d = formData(n);
-        savePrintRecord(d, "noprint", state.copies);
-        lsSet(LS.next, n + 1);
-        renderRecords();
-        newLabel();
-        toast("انحفظ الملصق " + d.num + " بالسجل بدون طباعة باسم " + me.name);
+        allocNum().then(function(n){
+          var d = formData(n);
+          savePrintRecord(d, "noprint", state.copies);
+          lsSet(LS.next, n + 1);
+          renderRecords();
+          newLabel();
+          toast("انحفظ الملصق " + d.num + " بالسجل بدون طباعة باسم " + me.name);
+        });
       }
 
       /* Print-button loading guard: from the first tap until the send ends
@@ -702,8 +835,7 @@
         bt.busy = true;
         btBtnSet(spinHTML(btConnected() ? "جارٍ تجهيز الملصق…" : "جارٍ الاتصال بالطابعة…"), true);
         var ensure = btConnected() ? Promise.resolve() : btConnect();
-        ensure.then(function(){
-          var n = getNext();
+        ensure.then(function(){ return allocNum(); }).then(function(n){
           var d = formData(n);
           btProgress(0, "جارٍ تجهيز الملصق…");
           btBtnSet(spinHTML("جارٍ الإرسال 0%…"), true);
@@ -764,6 +896,7 @@
         }).then(function(){
           rec.reprints.push({ by: me.name, byId: me.id, at: new Date().toISOString(), method: "bluetooth" });
           saveRecords(recs);
+          syncPushRecord(rec, true);
           renderRecords();
           btProgress(1, "تمت إعادة الطباعة بالبلوتوث");
           setTimeout(function(){ btProgress(null); }, 3500);
@@ -779,6 +912,7 @@
       function deleteRecord(num){
         var recs = getRecords().filter(function(r){ return r.num !== num; });
         saveRecords(recs);
+        syncDeleteRecord(num);
         renderRecords();
         toast("انحذفت الصيانة رقم " + num + " من السجل");
       }
@@ -1277,6 +1411,7 @@
         if(me.role !== "admin") $("accountsCard").classList.add("hidden");
         updatePreview();
         renderRecords();
+        syncNow();
         if(me.role === "admin") renderUsers();
       }
       function doActivate(){
@@ -1422,6 +1557,8 @@
         });
 
         if(currentUser()) showApp(); else showAuth();
+        syncNow();
+        setInterval(function(){ if(!syncState.ready) syncNow(); }, 45000);
       });
     </script>
   </body>
