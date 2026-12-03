@@ -10,8 +10,18 @@
 var REC_KEY = "syn:records", USR_KEY = "syn:users", CNT_KEY = "syn:counter";
 
 function redisCfg(){
+  // Accept the REST URL/token under any prefix: the Vercel/Upstash
+  // connection may inject them as KV_REST_API_*, UPSTASH_REDIS_REST_*
+  // or with a custom prefix such as STORAGE_REST_*.
   var url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
   var tok = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
+  if(!url || !tok){
+    Object.keys(process.env).forEach(function(k){
+      var v = process.env[k] || "";
+      if(!url && /REST_URL$/.test(k) && /^https:\/\//.test(v)) url = v;
+      if(!tok && /REST_TOKEN$/.test(k) && !/READ_ONLY/.test(k)) tok = v;
+    });
+  }
   return (url && tok) ? { url: url.replace(/\/+$/, ""), tok: tok } : null;
 }
 async function redis(cfg, cmd){
