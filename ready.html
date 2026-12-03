@@ -314,8 +314,8 @@
       }
 
       /* ===== "جاهز" label — fixed design, 60×40mm @203dpi = 480×320 dots.
-         White background, black content: a bold check inside a circle
-         over one huge word «جاهز» — the laptop has been prepared. ===== */
+         White background, black content: nothing but the word «جاهز»
+         itself, as large as fits the label, centred. ===== */
       function renderLabelCanvas(){
         var W = 480, H = 320;
         var cv = document.createElement("canvas");
@@ -325,40 +325,24 @@
         ctx.fillStyle = "#000000"; ctx.strokeStyle = "#000000";
 
         function setFont(weight, px, fam){ ctx.font = weight + " " + Math.round(px) + "px " + (fam || "'Segoe UI', Tahoma, Arial, sans-serif"); }
-        function fitPx(text, weight, px, maxW, fam){
-          setFont(weight, px, fam);
-          while(px > 9 && ctx.measureText(text).width > maxW){ px -= 1; setFont(weight, px, fam); }
-          return px;
-        }
 
-        /* --- Check mark inside a circle, top center --- */
-        var cx = W / 2, cy = 84, rad = 54;
-        ctx.lineWidth = 11;
-        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
-        ctx.lineWidth = 19; ctx.lineCap = "round"; ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(cx - 30, cy + 3);
-        ctx.lineTo(cx - 10, cy + 24);
-        ctx.lineTo(cx + 34, cy - 26);
-        ctx.stroke();
-
-        /* --- The word «جاهز», as large as fits the space under the
-           check. Measured by the glyphs' real bounding box (the deep
-           tail of «ج» included) so it can never spill off the label. --- */
-        var availTop = 148, availBot = H - 8, availH = availBot - availTop;
-        var fs = 150;
+        /* The word alone, sized by its real glyph bounding box (the
+           deep tail of «ج» included) so it fills the label without
+           ever spilling off it. */
+        var availTop = 8, availBot = H - 8, availH = availBot - availTop;
+        var fs = 190;
         var m, asc, desc;
         for(;;){
           setFont("900", fs);
           m = ctx.measureText("جاهز");
           asc = (m.actualBoundingBoxAscent != null) ? m.actualBoundingBoxAscent : fs * 0.8;
           desc = (m.actualBoundingBoxDescent != null) ? m.actualBoundingBoxDescent : fs * 0.45;
-          if((m.width <= W - 36 && (asc + desc) <= availH) || fs <= 40) break;
+          if((m.width <= W - 24 && (asc + desc) <= availH) || fs <= 40) break;
           fs -= 4;
         }
         ctx.textBaseline = "alphabetic"; ctx.textAlign = "center"; ctx.direction = "rtl";
         var baselineY = availTop + asc + Math.max(0, (availH - (asc + desc)) / 2);
-        ctx.fillText("جاهز", cx, baselineY);
+        ctx.fillText("جاهز", W / 2, baselineY);
         return cv;
       }
       function canvasToMono(cv){
