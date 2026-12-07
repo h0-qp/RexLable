@@ -733,6 +733,15 @@
         var p = String(iso).slice(0,10).split("-");
         return p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : iso;
       }
+      function fmtTime(t){
+        if(!t) return "";
+        var p = String(t).split(":");
+        var h = parseInt(p[0], 10);
+        if(isNaN(h)) return t;
+        var suf = h >= 12 ? "م" : "ص";
+        h = h % 12; if(h === 0) h = 12;
+        return h + ":" + (p[1] || "00") + " " + suf;
+      }
       function fmtDateTime(iso){
         var d = new Date(iso);
         if(isNaN(d.getTime())) return "—";
@@ -766,7 +775,7 @@
             (d.notes ? '<div class="l-note-extra">'+esc(d.notes)+'</div>' : '') +
           '</div>' +
           '<div class="l-meta"><span>رقم الصيانة: <b>'+esc(d.num)+'</b></span>' +
-            '<span>الاستلام: '+esc(fmtDate(d.receiveDate))+(d.receiveTime ? ' - '+esc(d.receiveTime) : '')+'</span>' +
+            '<span>الاستلام: '+esc(fmtDate(d.receiveDate))+(d.receiveTime ? ' - '+esc(fmtTime(d.receiveTime)) : '')+'</span>' +
             (d.printedByLabel ? '<span>طبع بواسطة: '+esc(d.printedByLabel)+'</span>' : '') +
           '</div>' +
         '</div>';
@@ -1222,7 +1231,7 @@
         }
         /* Footer — single small line at the very bottom */
         ctx.fillRect(padX, metaY, innerW, Math.max(2, Math.round(0.3 * 8)));
-        var metaParts = ["رقم الصيانة: " + d.num, "الاستلام: " + fmtDate(d.receiveDate) + (d.receiveTime ? " - " + d.receiveTime : "")];
+        var metaParts = ["رقم الصيانة: " + d.num, "الاستلام: " + fmtDate(d.receiveDate) + (d.receiveTime ? " - " + fmtTime(d.receiveTime) : "")];
         if(d.printedByLabel) metaParts.push("طبع بواسطة: " + d.printedByLabel);
         var metaTxt = metaParts.join("    ");
         setFont("700", fitPx(metaTxt, "700", metaFs, innerW));
@@ -1350,7 +1359,7 @@
           var detail =
             '<div class="rec-detail hidden" id="det-'+r.num+'">' +
               '<div><span class="k">الهاتف: </span>'+esc(r.phone || "—")+'</div>' +
-              '<div><span class="k">الاستلام: </span>'+esc(fmtDate(r.receiveDate))+(r.receiveTime ? ' - '+esc(r.receiveTime) : '')+'</div>' +
+              '<div><span class="k">الاستلام: </span>'+esc(fmtDate(r.receiveDate))+(r.receiveTime ? ' - '+esc(fmtTime(r.receiveTime)) : '')+'</div>' +
               '<div class="full"><span class="k">الملاحظة (العمل المطلوب): </span>'+esc(r.problem || "—")+'</div>' +
               '<div class="full"><span class="k">ملاحظات: </span>'+esc(r.notes || "—")+'</div>' +
               '<div class="full"><span class="k">مقاس الملصق: </span><span dir="ltr">'+esc(r.size.replace("x","×"))+'mm</span> — <span class="k">النسخ: </span>'+(r.copies || 1)+'</div>' +
