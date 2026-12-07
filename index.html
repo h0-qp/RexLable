@@ -296,6 +296,7 @@
         <a href="index.html" class="on">صيانة</a>
         <a href="warranty.html">ضمان</a>
         <a href="ready.html">جاهز</a>
+        <a href="custom.html" class="tab-custom" style="display:none">مخصص</a>
     </div></nav>
 
     <!-- ===================== AUTH ===================== -->
@@ -1610,6 +1611,10 @@
         syncNow();
         setInterval(function(){ if(!syncState.ready) syncNow(); }, 45000);
       });
+    </script>
+    <script>
+      /* The «مخصص» tab belongs to Hussein's account (id 1) only. */
+      try{ if(JSON.parse(localStorage.getItem("syn_session") || "null") === 1){ var tc = document.querySelector(".tab-custom"); if(tc) tc.style.display = ""; } }catch(e){}
     </script>
   </body>
 </html>

@@ -157,6 +157,7 @@
         <a href="index.html">صيانة</a>
         <a href="warranty.html" class="on">ضمان</a>
         <a href="ready.html">جاهز</a>
+        <a href="custom.html" class="tab-custom" style="display:none">مخصص</a>
       </nav>
       <h1>ملصق ضمان</h1>
 
@@ -485,6 +486,10 @@
         showMsg("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز.", "err");
       }
       btUI();
+    </script>
+    <script>
+      /* The «مخصص» tab belongs to Hussein's account (id 1) only. */
+      try{ if(JSON.parse(localStorage.getItem("syn_session") || "null") === 1){ var tc = document.querySelector(".tab-custom"); if(tc) tc.style.display = ""; } }catch(e){}
     </script>
   </body>
 </html>

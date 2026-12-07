@@ -157,6 +157,7 @@
         <a href="index.html">صيانة</a>
         <a href="warranty.html">ضمان</a>
         <a href="ready.html" class="on">جاهز</a>
+        <a href="custom.html" class="tab-custom" style="display:none">مخصص</a>
       </nav>
       <h1>ملصق جاهز</h1>
 
@@ -439,6 +440,10 @@
 
       /* Exposed for build-time verification of the printed design. */
       window.__label = { render: renderLabelCanvas };
+    </script>
+    <script>
+      /* The «مخصص» tab belongs to Hussein's account (id 1) only. */
+      try{ if(JSON.parse(localStorage.getItem("syn_session") || "null") === 1){ var tc = document.querySelector(".tab-custom"); if(tc) tc.style.display = ""; } }catch(e){}
     </script>
   </body>
 </html>
