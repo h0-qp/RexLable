@@ -165,6 +165,7 @@
       .note-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
       .note-chips .chip{ border:1.5px solid var(--line); background:var(--bg2); color:var(--text); border-radius:999px; padding:6px 13px; font-size:13.5px; font-weight:700; cursor:pointer; font-family:inherit; }
       .note-chips .chip:active{ border-color:var(--accent); color:var(--accent); }
+      .note-chips .chip.on{ background:#ffd21f; border-color:#ffd21f; color:#141414; }
 
       .stage{
         background:#0a0e13; border:1px solid var(--line); border-radius:12px;
@@ -1469,6 +1470,7 @@
       function newLabel(){
         state.copies = 1; $("copVal").textContent = "1";
         ["fCustomer","fPhone","fProblem","fNotes"].forEach(function(id){ $(id).value = ""; });
+        document.querySelectorAll("#noteChips .chip.on").forEach(function(b){ b.classList.remove("on"); });
         $("fReceive").value = todayStr();
         $("formErr").classList.add("hidden");
         updatePreview();
@@ -1484,15 +1486,27 @@
           $(id).addEventListener("change", updatePreview);
         });
 
+        function noteParts(){
+          return $("fProblem").value.split("+").map(function(s){ return s.trim(); }).filter(function(s){ return s; });
+        }
+        function syncChips(){
+          var parts = noteParts();
+          document.querySelectorAll("#noteChips .chip").forEach(function(btn){
+            btn.classList.toggle("on", parts.indexOf(btn.textContent.trim()) !== -1);
+          });
+        }
         document.querySelectorAll("#noteChips .chip").forEach(function(btn){
           btn.addEventListener("click", function(){
-            var ta = $("fProblem");
-            var cur = ta.value.trim();
             var txt = btn.textContent.trim();
-            ta.value = cur ? cur + " + " + txt : txt;
+            var parts = noteParts();
+            var i = parts.indexOf(txt);
+            if(i !== -1){ parts.splice(i, 1); } else { parts.push(txt); }
+            $("fProblem").value = parts.join(" + ");
+            syncChips();
             updatePreview();
           });
         });
+        $("fProblem").addEventListener("input", syncChips);
 
         $("copMinus").addEventListener("click", function(){
           state.copies = Math.max(1, state.copies - 1); $("copVal").textContent = state.copies;
