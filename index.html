@@ -162,6 +162,10 @@
       .stepper .val{ min-width:48px; text-align:center; font-size:17px; font-weight:900; }
       .copies-note{ font-size:12.5px; color:var(--faint); }
 
+      .note-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+      .note-chips .chip{ border:1.5px solid var(--line); background:var(--bg2); color:var(--text); border-radius:999px; padding:6px 13px; font-size:13.5px; font-weight:700; cursor:pointer; font-family:inherit; }
+      .note-chips .chip:active{ border-color:var(--accent); color:var(--accent); }
+
       .stage{
         background:#0a0e13; border:1px solid var(--line); border-radius:12px;
         padding:22px 10px; display:flex; justify-content:center; overflow:hidden;
@@ -365,6 +369,20 @@
               <div class="fld">
                 <label for="fProblem">ملاحظة — العمل المطلوب <span class="opt">(تظهر كبيرة وبارزة على الملصق)</span></label>
                 <textarea class="inp" id="fProblem" rows="2" placeholder="مثال: فورمات، تبديل شاشة، ما يشتغل…"></textarea>
+                <div class="note-chips" id="noteChips">
+                  <button type="button" class="chip">فورمات</button>
+                  <button type="button" class="chip">ويندوز 10</button>
+                  <button type="button" class="chip">ويندوز 11</button>
+                  <button type="button" class="chip">أوفيس</button>
+                  <button type="button" class="chip">تعريفات</button>
+                  <button type="button" class="chip">تبديل شاشة</button>
+                  <button type="button" class="chip">بطارية</button>
+                  <button type="button" class="chip">كيبورد</button>
+                  <button type="button" class="chip">هارد</button>
+                  <button type="button" class="chip">رام</button>
+                  <button type="button" class="chip">تنظيف ومعجون حراري</button>
+                  <button type="button" class="chip">نسخة احتياطية</button>
+                </div>
               </div>
 
               <div class="fld">
@@ -1464,6 +1482,16 @@
         ["fCustomer","fPhone","fProblem","fReceive","fNotes"].forEach(function(id){
           $(id).addEventListener("input", updatePreview);
           $(id).addEventListener("change", updatePreview);
+        });
+
+        document.querySelectorAll("#noteChips .chip").forEach(function(btn){
+          btn.addEventListener("click", function(){
+            var ta = $("fProblem");
+            var cur = ta.value.trim();
+            var txt = btn.textContent.trim();
+            ta.value = cur ? cur + " + " + txt : txt;
+            updatePreview();
+          });
         });
 
         $("copMinus").addEventListener("click", function(){
