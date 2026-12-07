@@ -750,8 +750,8 @@
         return '<div class="label" style="width:'+sz.w+'mm;height:'+sz.h+'mm;--f:'+sz.f+'">' +
           '<div class="l-shop">عالم المستعمل</div>' +
           '<div class="l-band">ملصق صيانة</div>' +
-          '<div class="l-cust"><span class="k">الزبون: </span><span class="v">'+esc(d.customer || "—")+'</span></div>' +
-          '<div class="l-phone"><span class="k">رقم الزبون: </span><span class="v" dir="ltr">'+esc(d.phone || "—")+'</span></div>' +
+          '<div class="l-cust"><span class="k">الاسم: </span><span class="v">'+esc(d.customer || "—")+'</span></div>' +
+          '<div class="l-phone"><span class="k">رقم الهاتف: </span><span class="v" dir="ltr">'+esc(d.phone || "—")+'</span></div>' +
           '<div class="l-note"><div class="nk">ملاحظة:</div><div class="nv">'+esc(d.problem || "")+'</div>' +
             (d.notes ? '<div class="l-note-extra">'+esc(d.notes)+'</div>' : '') +
           '</div>' +
@@ -1165,14 +1165,14 @@
         y += bandH + Math.round(base * 0.4);
         /* Customer — largest text after the shop name */
         ctx.textAlign = "right";
-        var custFs = fitPx("الزبون: " + (d.customer || "—"), "900", base * 1.95, innerW);
+        var custFs = fitPx("الاسم: " + (d.customer || "—"), "900", base * 1.95, innerW);
         setFont("900", custFs);
-        ctx.fillText(trunc("الزبون: " + (d.customer || "—"), innerW), right, y);
+        ctx.fillText(trunc("الاسم: " + (d.customer || "—"), innerW), right, y);
         y += Math.round(custFs * 1.28);
         /* Phone — same size as the customer name */
-        var phoneFs = fitPx("رقم الزبون: " + (d.phone || "—"), "900", base * 1.95, innerW);
+        var phoneFs = fitPx("رقم الهاتف: " + (d.phone || "—"), "900", base * 1.95, innerW);
         setFont("900", phoneFs);
-        ctx.fillText(trunc("رقم الزبون: " + (d.phone || "—"), innerW), right, y);
+        ctx.fillText(trunc("رقم الهاتف: " + (d.phone || "—"), innerW), right, y);
         y += Math.round(phoneFs * 1.3);
         /* Note box — takes ALL remaining space down to the footer */
         var nkFs = base * 0.88, nvFs = base * 1.7;
