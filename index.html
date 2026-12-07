@@ -385,9 +385,15 @@
                 </div>
               </div>
 
-              <div class="fld">
-                <label for="fReceive">تاريخ الاستلام</label>
-                <input class="inp" id="fReceive" type="date" />
+              <div class="grid2">
+                <div class="fld">
+                  <label for="fReceive">تاريخ الاستلام</label>
+                  <input class="inp" id="fReceive" type="date" />
+                </div>
+                <div class="fld">
+                  <label for="fReceiveTime">وقت الاستلام</label>
+                  <input class="inp" id="fReceiveTime" type="time" />
+                </div>
               </div>
 
               <div class="fld">
@@ -718,6 +724,10 @@
         var m = ("0"+(d.getMonth()+1)).slice(-2), day = ("0"+d.getDate()).slice(-2);
         return d.getFullYear() + "-" + m + "-" + day;
       }
+      function nowTimeStr(){
+        var d = new Date();
+        return ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2);
+      }
       function fmtDate(iso){
         if(!iso) return "—";
         var p = String(iso).slice(0,10).split("-");
@@ -756,7 +766,7 @@
             (d.notes ? '<div class="l-note-extra">'+esc(d.notes)+'</div>' : '') +
           '</div>' +
           '<div class="l-meta"><span>رقم الصيانة: <b>'+esc(d.num)+'</b></span>' +
-            '<span>الاستلام: '+esc(fmtDate(d.receiveDate))+'</span>' +
+            '<span>الاستلام: '+esc(fmtDate(d.receiveDate))+(d.receiveTime ? ' - '+esc(d.receiveTime) : '')+'</span>' +
             (d.printedByLabel ? '<span>طبع بواسطة: '+esc(d.printedByLabel)+'</span>' : '') +
           '</div>' +
         '</div>';
@@ -772,6 +782,7 @@
           phone: $("fPhone").value.trim(),
           problem: $("fProblem").value.trim(),
           receiveDate: $("fReceive").value || todayStr(),
+          receiveTime: $("fReceiveTime").value || nowTimeStr(),
           notes: $("fNotes").value.trim(),
           printedByLabel: me ? labelByIdName(me.id, me.name) : "",
           size: state.size
@@ -1209,7 +1220,7 @@
         }
         /* Footer — single small line at the very bottom */
         ctx.fillRect(padX, metaY, innerW, Math.max(2, Math.round(0.3 * 8)));
-        var metaParts = ["رقم الصيانة: " + d.num, "الاستلام: " + fmtDate(d.receiveDate)];
+        var metaParts = ["رقم الصيانة: " + d.num, "الاستلام: " + fmtDate(d.receiveDate) + (d.receiveTime ? " - " + d.receiveTime : "")];
         if(d.printedByLabel) metaParts.push("طبع بواسطة: " + d.printedByLabel);
         var metaTxt = metaParts.join("    ");
         setFont("700", fitPx(metaTxt, "700", metaFs, innerW));
@@ -1337,7 +1348,7 @@
           var detail =
             '<div class="rec-detail hidden" id="det-'+r.num+'">' +
               '<div><span class="k">الهاتف: </span>'+esc(r.phone || "—")+'</div>' +
-              '<div><span class="k">الاستلام: </span>'+esc(fmtDate(r.receiveDate))+'</div>' +
+              '<div><span class="k">الاستلام: </span>'+esc(fmtDate(r.receiveDate))+(r.receiveTime ? ' - '+esc(r.receiveTime) : '')+'</div>' +
               '<div class="full"><span class="k">الملاحظة (العمل المطلوب): </span>'+esc(r.problem || "—")+'</div>' +
               '<div class="full"><span class="k">ملاحظات: </span>'+esc(r.notes || "—")+'</div>' +
               '<div class="full"><span class="k">مقاس الملصق: </span><span dir="ltr">'+esc(r.size.replace("x","×"))+'mm</span> — <span class="k">النسخ: </span>'+(r.copies || 1)+'</div>' +
@@ -1468,6 +1479,7 @@
         ["fCustomer","fPhone","fProblem","fNotes"].forEach(function(id){ $(id).value = ""; });
         document.querySelectorAll("#noteChips .chip.on").forEach(function(b){ b.classList.remove("on"); });
         $("fReceive").value = todayStr();
+        $("fReceiveTime").value = nowTimeStr();
         $("formErr").classList.add("hidden");
         updatePreview();
         $("fCustomer").focus();
@@ -1476,8 +1488,9 @@
       /* ================= Wiring ================= */
       document.addEventListener("DOMContentLoaded", function(){
         $("fReceive").value = todayStr();
+        $("fReceiveTime").value = nowTimeStr();
 
-        ["fCustomer","fPhone","fProblem","fReceive","fNotes"].forEach(function(id){
+        ["fCustomer","fPhone","fProblem","fReceive","fReceiveTime","fNotes"].forEach(function(id){
           $(id).addEventListener("input", updatePreview);
           $(id).addEventListener("change", updatePreview);
         });
