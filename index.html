@@ -1143,7 +1143,9 @@
         ctx.fillStyle = "#000000"; ctx.strokeStyle = "#000000";
         ctx.direction = "rtl"; ctx.textBaseline = "top";
         var padX = Math.round(2.4 * 8), padTop = Math.round(1.5 * 8), padBot = Math.round(1.4 * 8);
-        var innerW = W - padX * 2, right = W - padX;
+        var xShift = 16; /* the printer lays the image ~2mm too far right — shift the whole label left to centre it */
+        var innerW = W - padX * 2, right = W - padX - xShift;
+        padX = padX - xShift;
         function setFont(weight, px){ ctx.font = weight + " " + Math.max(7, Math.round(px)) + "px Cairo, Tahoma, sans-serif"; }
         function fitPx(text, weight, px, maxW){
           setFont(weight, px);
@@ -1165,13 +1167,13 @@
         /* Shop name */
         var shopFs = fitPx("عالم المستعمل", "900", base * 1.8, innerW);
         ctx.textAlign = "center"; setFont("900", shopFs);
-        ctx.fillText("عالم المستعمل", W / 2, y);
+        ctx.fillText("عالم المستعمل", W / 2 - xShift, y);
         y += Math.round(shopFs * 1.18) + 2;
         /* Black band */
         var bandFs = base * 1.35, bandH = Math.round(bandFs * 1.32) + 4;
         ctx.fillRect(padX, y, innerW, bandH);
         ctx.fillStyle = "#ffffff"; setFont("900", bandFs);
-        ctx.fillText("ملصق صيانة", W / 2, y + Math.round((bandH - bandFs) / 2) - 1);
+        ctx.fillText("ملصق صيانة", W / 2 - xShift, y + Math.round((bandH - bandFs) / 2) - 1);
         ctx.fillStyle = "#000000";
         y += bandH + Math.round(base * 0.4);
         /* Customer — largest text after the shop name */
