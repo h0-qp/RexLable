@@ -141,6 +141,7 @@
       .msg.err{ color:var(--err); }
       .msg.ok{ color:var(--ok); }
       .hidden{ display:none !important; }
+      #previewCv{ width:100%; height:auto; display:block; background:#fff; border-radius:8px; }
     </style>
   <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1526">
@@ -160,6 +161,10 @@
         <a href="custom.html" class="tab-custom" style="display:none">مخصص</a>
       </nav>
       <h1>ملصق جاهز</h1>
+
+      <div class="card">
+        <canvas id="previewCv" width="480" height="320"></canvas>
+      </div>
 
       <div class="card">
         <button type="button" class="btn-connect" id="connectBtn">ربط الطابعة بالبلوتوث</button>
@@ -315,8 +320,9 @@
       }
 
       /* ===== "جاهز" label — fixed design, 60×40mm @203dpi = 480×320 dots.
-         White background, black content: nothing but the word «جاهز»
-         itself, as large as fits the label, centred. ===== */
+         White background, black content: nothing but the word «جاهز»,
+         modest size and thin weight (owner's order 2026-12-14 — the old
+         huge heavy word was too big), centred. ===== */
       function renderLabelCanvas(){
         var W = 480, H = 320;
         var cv = document.createElement("canvas");
@@ -324,17 +330,17 @@
         var ctx = cv.getContext("2d", { willReadFrequently: true });
         ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = "#000000"; ctx.strokeStyle = "#000000";
+        ctx.translate(-16, 0); /* same ~2mm printer offset compensation as the maintenance label */
 
         function setFont(weight, px, fam){ ctx.font = weight + " " + Math.round(px) + "px " + (fam || "'Segoe UI', Tahoma, Arial, sans-serif"); }
 
         /* The word alone, sized by its real glyph bounding box (the
-           deep tail of «ج» included) so it fills the label without
-           ever spilling off it. */
+           deep tail of «ج» included) so it never spills off the label. */
         var availTop = 8, availBot = H - 8, availH = availBot - availTop;
-        var fs = 190;
+        var fs = 80;
         var m, asc, desc;
         for(;;){
-          setFont("900", fs);
+          setFont("400", fs);
           m = ctx.measureText("جاهز");
           asc = (m.actualBoundingBoxAscent != null) ? m.actualBoundingBoxAscent : fs * 0.8;
           desc = (m.actualBoundingBoxDescent != null) ? m.actualBoundingBoxDescent : fs * 0.45;
@@ -346,6 +352,12 @@
         ctx.fillText("جاهز", W / 2, baselineY);
         return cv;
       }
+      /* Live preview — exactly the canvas that will print. */
+      function drawPreview(){
+        var p = $("previewCv");
+        if(p) p.getContext("2d").drawImage(renderLabelCanvas(), 0, 0);
+      }
+      drawPreview();
       function canvasToMono(cv){
         var W = cv.width, H = cv.height;
         var img = cv.getContext("2d").getImageData(0, 0, W, H).data;

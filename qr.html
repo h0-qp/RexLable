@@ -141,6 +141,7 @@
       .msg.err{ color:var(--err); }
       .msg.ok{ color:var(--ok); }
       .hidden{ display:none !important; }
+      #previewCv{ width:100%; height:auto; display:block; background:#fff; border-radius:8px; }
     </style>
   <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1526">
@@ -149,6 +150,10 @@
   <body>
     <main>
       <h1>ملصق QR الموقع</h1>
+
+      <div class="card">
+        <canvas id="previewCv" width="480" height="320"></canvas>
+      </div>
 
       <div class="card">
         <button type="button" class="btn-connect" id="connectBtn">ربط الطابعة بالبلوتوث</button>
@@ -328,6 +333,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         var ctx = cv.getContext("2d", { willReadFrequently: true });
         ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = "#000000"; ctx.strokeStyle = "#000000";
+        ctx.translate(-16, 0); /* same ~2mm printer offset compensation as the maintenance label */
 
         /* --- QR code, generated in-page --- */
         var qr = qrcode(0, "M");
@@ -398,6 +404,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         ctx.fillText("rexlable.vercel.app", txRight, y);
         return cv;
       }
+      /* Live preview — exactly the canvas that will print. */
+      function drawPreview(){
+        var p = $("previewCv");
+        if(p) p.getContext("2d").drawImage(renderLabelCanvas(), 0, 0);
+      }
+      drawPreview();
       function canvasToMono(cv){
         var W = cv.width, H = cv.height;
         var img = cv.getContext("2d").getImageData(0, 0, W, H).data;
