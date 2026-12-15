@@ -281,7 +281,7 @@
           getDev = Promise.resolve(bt.device);
         } else if(navigator.bluetooth.getDevices){
           getDev = navigator.bluetooth.getDevices().then(function(devs){
-            if(!devs || !devs.length) return null;
+            if(!devs || !devs.length){ btAutoNote("ما لكينا طابعة مقترنة قبل — اضغط «ربط الطابعة» مرة وحدة وبعدها يربط تلقائي"); return null; }
             var savedId = null;
             try{ savedId = localStorage.getItem("syn_printer_id"); }catch(e){}
             var pick = devs[0];
@@ -291,6 +291,7 @@
             return pick;
           }).catch(function(){ return null; });
         } else {
+          btAutoNote("الربط التلقائي غير مدعوم بهذا المتصفح — اضغط «ربط الطابعة»");
           return Promise.resolve(false);
         }
         return getDev.then(function(dev){
@@ -304,7 +305,7 @@
               btRemember();
               return true;
             })
-            .catch(function(){ bt.connecting = false; btUI(); return false; });
+            .catch(function(){ bt.connecting = false; btUI(); btAutoNote("لكينا الطابعة بس فشل الربط — تأكد إنها مشغّلة ومو مربوطة بتطبيق ثاني"); return false; });
         });
       }
       var btRetry = { timer:null, left:0 };
@@ -324,6 +325,20 @@
       document.addEventListener("visibilitychange", function(){
         if(!document.hidden) btSilentConnect();
       });
+      function btAutoNote(msg){
+        var el = document.getElementById("statusTxt") || document.getElementById("btStateTxt");
+        if(el && !btConnected() && !bt.connecting) el.textContent = msg;
+      }
+      if(navigator.bluetooth && navigator.bluetooth.addEventListener){
+        navigator.bluetooth.addEventListener("availabilitychanged", function(e){
+          if(e.value) btSilentConnect();
+        });
+      }
+      document.addEventListener("pointerdown", function(e){
+        if(btConnected() || bt.connecting) return;
+        if(e.target && e.target.closest && e.target.closest("#connectBtn,#btConnectBtn,#printBtn,#btPrintBtn")) return;
+        btSilentConnect();
+      }, { passive:true });
       function btPickDevice(){
         /* The shop printer advertises as 4B-2033PA-xxxx — filter the picker
            to it so pairing is one tap on the only item; if it is not found
@@ -337,6 +352,7 @@
           });
       }
       function btConnect(){
+        if(btConnected()) return Promise.resolve();
         if(!btSupported()){
           return Promise.reject(new Error("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز."));
         }
