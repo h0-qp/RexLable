@@ -556,7 +556,7 @@
           getDev = Promise.resolve(bt.device);
         } else if(navigator.bluetooth.getDevices){
           getDev = navigator.bluetooth.getDevices().then(function(devs){
-            if(!devs || !devs.length){ btAutoNote("ما لكينا طابعة مقترنة قبل — اضغط «ربط الطابعة» مرة وحدة وبعدها يربط تلقائي"); return null; }
+            if(!devs || !devs.length){ btAutoNote("المتصفح ما حافظ إذن الطابعة (الأجهزة المسموحة: 0) — اضغط «ربط الطابعة» واقترن"); return null; }
             var savedId = null;
             try{ savedId = localStorage.getItem("syn_printer_id"); }catch(e){}
             var pick = devs[0];
