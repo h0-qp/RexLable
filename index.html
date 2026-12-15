@@ -1615,7 +1615,7 @@
         $("btReconnectBtn").addEventListener("click", function(){ btReconnect(); });
         $("btDisconnectBtn").addEventListener("click", btDisconnect);
         btUI();
-        btSilentConnect();
+        btSilentConnect().then(function(ok){ if(!ok) btScheduleRetry(); });
         $("newBtn").addEventListener("click", newLabel);
         $("searchInp").addEventListener("input", renderRecords);
         $("userFilter").addEventListener("change", renderRecords);

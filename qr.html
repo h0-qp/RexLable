@@ -572,7 +572,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         showMsg("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز.", "err");
       }
       btUI();
-      btSilentConnect();
+      btSilentConnect().then(function(ok){ if(!ok) btScheduleRetry(); });
 
       /* Exposed for build-time verification of the printed design. */
       window.__label = { render: renderLabelCanvas, url: SITE_URL };

@@ -769,7 +769,7 @@
           showMsg("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز.", "err");
         }
         btUI();
-        btSilentConnect();
+        btSilentConnect().then(function(ok){ if(!ok) btScheduleRetry(); });
       }
     </script>
   </body>
