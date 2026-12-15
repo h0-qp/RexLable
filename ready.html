@@ -215,7 +215,7 @@
         "0000fff0-0000-1000-8000-00805f9b34fb",
         "49535343-fe7d-4ae5-8fa9-9fafd205e455"
       ];
-      var bt = { device:null, ch:null, useWWR:false, name:"", connecting:false, printing:false };
+      var bt = { device:null, ch:null, useWWR:false, name:"", connecting:false, printing:false, autoOff:false };
       function btSupported(){ return !!(window.navigator && navigator.bluetooth); }
       function btConnected(){ return !!(bt.device && bt.device.gatt && bt.device.gatt.connected && bt.ch); }
 
@@ -242,6 +242,7 @@
         dev.addEventListener("gattserverdisconnected", function(){
           bt.ch = null;
           btUI();
+          btScheduleRetry();
         });
       }
       /* Discover the first writable characteristic across advertised services. */
@@ -269,10 +270,67 @@
           });
         });
       }
+      /* ===== Auto-connect — once the printer has been paired through the
+         picker a single time, the browser remembers the permission, so
+         later visits reconnect silently with no tap and no picker. ===== */
+      function btRemember(){
+        try{ if(bt.device && bt.device.id) localStorage.setItem("syn_printer_id", bt.device.id); }catch(e){}
+      }
+      function btSilentConnect(){
+        if(!btSupported() || btConnected() || bt.connecting || bt.autoOff) return Promise.resolve(false);
+        var getDev;
+        if(bt.device){
+          getDev = Promise.resolve(bt.device);
+        } else if(navigator.bluetooth.getDevices){
+          getDev = navigator.bluetooth.getDevices().then(function(devs){
+            if(!devs || !devs.length) return null;
+            var savedId = null;
+            try{ savedId = localStorage.getItem("syn_printer_id"); }catch(e){}
+            var pick = devs[0];
+            for(var i=0;i<devs.length;i++){ if(savedId && devs[i].id === savedId){ pick = devs[i]; break; } }
+            bt.device = pick; bt.name = pick.name || "";
+            btAttach(pick);
+            return pick;
+          }).catch(function(){ return null; });
+        } else {
+          return Promise.resolve(false);
+        }
+        return getDev.then(function(dev){
+          if(!dev) return false;
+          bt.connecting = true; btUI();
+          return dev.gatt.connect()
+            .then(function(server){ return btFindChar(server); })
+            .then(function(found){
+              bt.ch = found.ch; bt.useWWR = found.wwr;
+              bt.connecting = false; btUI();
+              btRemember();
+              return true;
+            })
+            .catch(function(){ bt.connecting = false; btUI(); return false; });
+        });
+      }
+      var btRetry = { timer:null, left:0 };
+      function btScheduleRetry(){
+        if(bt.autoOff) return;
+        btRetry.left = 6;
+        clearTimeout(btRetry.timer);
+        var attempt = function(){
+          if(btConnected() || bt.connecting || bt.autoOff) return;
+          if(btRetry.left-- <= 0) return;
+          btSilentConnect().then(function(ok){
+            if(!ok && btRetry.left > 0) btRetry.timer = setTimeout(attempt, 10000);
+          });
+        };
+        btRetry.timer = setTimeout(attempt, 3000);
+      }
+      document.addEventListener("visibilitychange", function(){
+        if(!document.hidden) btSilentConnect();
+      });
       function btConnect(){
         if(!btSupported()){
           return Promise.reject(new Error("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز."));
         }
+        bt.autoOff = false;
         bt.connecting = true; btUI();
         var pick;
         if(bt.device && bt.device.gatt){
@@ -287,6 +345,7 @@
           .then(function(found){
             bt.ch = found.ch; bt.useWWR = found.wwr;
             bt.connecting = false; btUI();
+            btRemember();
           })
           .catch(function(e){
             bt.connecting = false; btUI();
@@ -431,7 +490,7 @@
         bt.printing = true;
         showMsg("");
         setPrintBusy(null);
-        var ready = btConnected() ? Promise.resolve() : btConnect();
+        var ready = btConnected() ? Promise.resolve() : btSilentConnect().then(function(ok){ if(!ok) return btConnect(); });
         ready.then(function(){
           var mono = canvasToMono(renderLabelCanvas());
           var bytes = buildTSPL(mono, copies);
@@ -449,6 +508,7 @@
         showMsg("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز.", "err");
       }
       btUI();
+      btSilentConnect();
 
       /* Exposed for build-time verification of the printed design. */
       window.__label = { render: renderLabelCanvas };

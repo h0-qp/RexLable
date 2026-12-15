@@ -883,7 +883,7 @@
         if(!validateForm()) return;
         bt.busy = true;
         btBtnSet(spinHTML(btConnected() ? "جارٍ تجهيز الملصق…" : "جارٍ الاتصال بالطابعة…"), true);
-        var ensure = btConnected() ? Promise.resolve() : btConnect();
+        var ensure = btConnected() ? Promise.resolve() : btSilentConnect().then(function(ok){ if(!ok) return btConnect(); });
         ensure.then(function(){ return allocNum(); }).then(function(n){
           var d = formData(n);
           btProgress(0, "جارٍ تجهيز الملصق…");
@@ -934,7 +934,7 @@
         var rpBtn = document.querySelector('button[data-act="reprint"][data-num="' + num + '"]');
         var rpOrig = rpBtn ? rpBtn.innerHTML : "";
         if(rpBtn){ rpBtn.innerHTML = spinHTML(btConnected() ? "جارٍ الإرسال 0%…" : "جارٍ الاتصال…"); rpBtn.disabled = true; }
-        var ensure = btConnected() ? Promise.resolve() : btConnect();
+        var ensure = btConnected() ? Promise.resolve() : btSilentConnect().then(function(ok){ if(!ok) return btConnect(); });
         ensure.then(function(){
           btProgress(0, "جارٍ تجهيز إعادة الطباعة…");
           return btPrintData(rec, rec.copies || 1, function(fr){
@@ -979,7 +979,7 @@
         "0000fff0-0000-1000-8000-00805f9b34fb",
         "49535343-fe7d-4ae5-8fa9-9fafd205e455"
       ];
-      var bt = { device:null, ch:null, useWWR:false, name:"", busy:false, connecting:false, manualOff:false };
+      var bt = { device:null, ch:null, useWWR:false, name:"", busy:false, connecting:false, manualOff:false, autoOff:false };
       function btSupported(){ return !!(window.navigator && navigator.bluetooth); }
       function btConnected(){ return !!(bt.device && bt.device.gatt && bt.device.gatt.connected && bt.ch); }
       function showFormErr(msg){ var e = $("formErr"); e.textContent = msg; e.classList.remove("hidden"); }
@@ -1026,7 +1026,8 @@
         dev.addEventListener("gattserverdisconnected", function(){
           bt.ch = null;
           btUI();
-          if(!bt.manualOff) btErr("انقطع اتصال البلوتوث بالطابعة — قرّبها من الجهاز وحاول إعادة الاتصال.");
+          if(!bt.manualOff && !bt.autoOff) toast("انقطع اتصال الطابعة — أحاول إعادة الاتصال تلقائياً…");
+          btScheduleRetry();
         });
       }
       /* Discover the first writable characteristic across every advertised
@@ -1055,12 +1056,69 @@
           });
         });
       }
+      /* ===== Auto-connect — once the printer has been paired through the
+         picker a single time, the browser remembers the permission, so
+         later visits reconnect silently with no tap and no picker. ===== */
+      function btRemember(){
+        try{ if(bt.device && bt.device.id) localStorage.setItem("syn_printer_id", bt.device.id); }catch(e){}
+      }
+      function btSilentConnect(){
+        if(!btSupported() || btConnected() || bt.connecting || bt.autoOff) return Promise.resolve(false);
+        var getDev;
+        if(bt.device){
+          getDev = Promise.resolve(bt.device);
+        } else if(navigator.bluetooth.getDevices){
+          getDev = navigator.bluetooth.getDevices().then(function(devs){
+            if(!devs || !devs.length) return null;
+            var savedId = null;
+            try{ savedId = localStorage.getItem("syn_printer_id"); }catch(e){}
+            var pick = devs[0];
+            for(var i=0;i<devs.length;i++){ if(savedId && devs[i].id === savedId){ pick = devs[i]; break; } }
+            bt.device = pick; bt.name = pick.name || "";
+            btAttach(pick);
+            return pick;
+          }).catch(function(){ return null; });
+        } else {
+          return Promise.resolve(false);
+        }
+        return getDev.then(function(dev){
+          if(!dev) return false;
+          bt.connecting = true; btUI();
+          return dev.gatt.connect()
+            .then(function(server){ return btFindChar(server); })
+            .then(function(found){
+              bt.ch = found.ch; bt.useWWR = found.wwr;
+              bt.connecting = false; btUI();
+              btRemember();
+              return true;
+            })
+            .catch(function(){ bt.connecting = false; btUI(); return false; });
+        });
+      }
+      var btRetry = { timer:null, left:0 };
+      function btScheduleRetry(){
+        if(bt.autoOff) return;
+        btRetry.left = 6;
+        clearTimeout(btRetry.timer);
+        var attempt = function(){
+          if(btConnected() || bt.connecting || bt.autoOff) return;
+          if(btRetry.left-- <= 0) return;
+          btSilentConnect().then(function(ok){
+            if(!ok && btRetry.left > 0) btRetry.timer = setTimeout(attempt, 10000);
+          });
+        };
+        btRetry.timer = setTimeout(attempt, 3000);
+      }
+      document.addEventListener("visibilitychange", function(){
+        if(!document.hidden) btSilentConnect();
+      });
       function btConnect(){
         if(!btSupported()){
           var uerr = new Error("unsupported"); uerr._btShown = true;
           btErr("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز.");
           return Promise.reject(uerr);
         }
+        bt.autoOff = false;
         bt.connecting = true; btUI(); btErr("");
         return Promise.resolve()
           .then(function(){ return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES }); })
@@ -1073,6 +1131,7 @@
           .then(function(found){
             bt.ch = found.ch; bt.useWWR = found.wwr;
             bt.connecting = false; btUI();
+            btRemember();
             toast("ارتبطت الطابعة بالبلوتوث: " + (bt.name || "REX-P323B"));
           })
           .catch(function(e){
@@ -1090,6 +1149,7 @@
             .then(function(found){
               bt.ch = found.ch; bt.useWWR = found.wwr;
               bt.connecting = false; btUI();
+              btRemember();
               toast("رجع الاتصال بالطابعة: " + (bt.name || "REX-P323B"));
             })
             .catch(function(e){
@@ -1101,6 +1161,7 @@
       }
       function btDisconnect(){
         bt.manualOff = true;
+        bt.autoOff = true;
         if(bt.device && bt.device.gatt && bt.device.gatt.connected) bt.device.gatt.disconnect();
         bt.ch = null;
         btUI();
@@ -1542,14 +1603,7 @@
         $("btReconnectBtn").addEventListener("click", function(){ btReconnect(); });
         $("btDisconnectBtn").addEventListener("click", btDisconnect);
         btUI();
-        if(btSupported() && navigator.bluetooth.getDevices){
-          navigator.bluetooth.getDevices().then(function(devs){
-            if(devs && devs.length && !bt.device){
-              bt.device = devs[0]; bt.name = devs[0].name || "";
-              btAttach(devs[0]); btUI();
-            }
-          }).catch(function(){});
-        }
+        btSilentConnect();
         $("newBtn").addEventListener("click", newLabel);
         $("searchInp").addEventListener("input", renderRecords);
         $("userFilter").addEventListener("change", renderRecords);
