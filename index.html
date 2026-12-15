@@ -1112,6 +1112,18 @@
       document.addEventListener("visibilitychange", function(){
         if(!document.hidden) btSilentConnect();
       });
+      function btPickDevice(){
+        /* The shop printer advertises as 4B-2033PA-xxxx — filter the picker
+           to it so pairing is one tap on the only item; if it is not found
+           under that name, fall back to showing every device. */
+        return navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "4B-2033PA" }], optionalServices: BT_SERVICES })
+          .catch(function(e){
+            if(e && e.name === "NotFoundError"){
+              return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES });
+            }
+            throw e;
+          });
+      }
       function btConnect(){
         if(!btSupported()){
           var uerr = new Error("unsupported"); uerr._btShown = true;
@@ -1121,7 +1133,7 @@
         bt.autoOff = false;
         bt.connecting = true; btUI(); btErr("");
         return Promise.resolve()
-          .then(function(){ return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES }); })
+          .then(function(){ return btPickDevice(); })
           .then(function(dev){
             bt.device = dev; bt.name = dev.name || "";
             btAttach(dev);
