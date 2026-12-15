@@ -339,6 +339,20 @@
         if(e.target && e.target.closest && e.target.closest("#connectBtn,#btConnectBtn,#printBtn,#btPrintBtn")) return;
         btSilentConnect();
       }, { passive:true });
+      /* Fallback for browsers without getDevices(): the first tap anywhere
+         on the page (outside fields/buttons) opens the pairing picker,
+         which is filtered to the shop printer only. */
+      var btTapTried = false;
+      document.addEventListener("click", function(e){
+        if(btTapTried || btConnected() || bt.connecting || bt.autoOff) return;
+        if(!btSupported()) return;
+        if(navigator.bluetooth.getDevices) return;
+        if(typeof currentUser === "function" && !currentUser()) return;
+        if(typeof sessionId !== "undefined" && sessionId !== 1) return;
+        if(e.target && e.target.closest && e.target.closest("button,input,textarea,select,a,label")) return;
+        btTapTried = true;
+        btConnect().catch(function(){});
+      });
       function btPickDevice(){
         /* The shop printer advertises as 4B-2033PA-xxxx — filter the picker
            to it so pairing is one tap on the only item; if it is not found
