@@ -9,13 +9,19 @@
 // Auth: every action except "login" requires a Bearer token. Login checks
 // the account's fixed PD code against its SHA-256 hash (same "syn-salt::"
 // scheme as the page) and returns an HMAC-signed token (30 days). Delete
-// and users actions additionally require the admin account (id 1).
+// additionally requires the admin account (id 1). The server stamps who
+// printed each record from the token, and only the record's owner (or
+// admin) can edit its contents — other staff can only add reprint events.
 // Customer records are never returned to unauthenticated callers.
+// GET accepts ?v=<version>: when nothing changed since that version it
+// answers {unchanged:true} instead of the whole log.
 "use strict";
 
 var crypto = require("crypto");
 
-var REC_KEY = "syn:records", USR_KEY = "syn:users", CNT_KEY = "syn:counter";
+var REC_KEY = "syn:records", CNT_KEY = "syn:counter", VER_KEY = "syn:ver";
+var MAX_RECORDS = 5000;
+var USER_NAMES = { 1:"حسين", 2:"يوسف", 3:"علي", 4:"محمد", 5:"عباس", 6:"فاطمة" };
 var ADMIN_ID = 1;
 var TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 var MAX_BODY = 64 * 1024;
@@ -90,9 +96,12 @@ async function allRecords(cfg){
 function hashCode(code){
   return "sha256:" + crypto.createHash("sha256").update("syn-salt::" + code).digest("hex");
 }
+function authKey(cfg){
+  return process.env.SYNC_SECRET || ("syn-auth::" + cfg.tok);
+}
 function signToken(cfg, userId){
   var payload = userId + "." + (Date.now() + TOKEN_TTL_MS);
-  var sig = crypto.createHmac("sha256", "syn-auth::" + cfg.tok).update(payload).digest("hex");
+  var sig = crypto.createHmac("sha256", authKey(cfg)).update(payload).digest("hex");
   return Buffer.from(payload).toString("base64url") + "." + sig;
 }
 function verifyToken(cfg, req){
@@ -103,7 +112,7 @@ function verifyToken(cfg, req){
   if(parts.length !== 2) return null;
   var payload;
   try { payload = Buffer.from(parts[0], "base64url").toString("utf8"); } catch(e){ return null; }
-  var expect = crypto.createHmac("sha256", "syn-auth::" + cfg.tok).update(payload).digest("hex");
+  var expect = crypto.createHmac("sha256", authKey(cfg)).update(payload).digest("hex");
   var a = Buffer.from(parts[1]), b = Buffer.from(expect);
   if(a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   var seg = payload.split(".");
@@ -141,7 +150,6 @@ function cleanRecord(rec){
   }
   return {
     num: num,
-    code: "MNT-" + num,
     customer: cleanStr(rec.customer, 100),
     phone: cleanStr(rec.phone, 30),
     problem: cleanStr(rec.problem, 500),
@@ -159,8 +167,15 @@ function cleanRecord(rec){
   };
 }
 
+function clientIp(req){
+  var xff = (req.headers && (req.headers["x-forwarded-for"] || req.headers["X-Forwarded-For"])) || "";
+  var ip = String(xff).split(",")[0].trim().slice(0, 45);
+  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : "unknown";
+}
+
 module.exports = async function(req, res){
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
   var cfg = redisCfg();
   if(!cfg){ res.statusCode = 501; res.end(JSON.stringify({ ok:false, error:"nostore" })); return; }
   try{
@@ -171,12 +186,15 @@ module.exports = async function(req, res){
       var userId = parseInt(b.userId, 10);
       var code = cleanStr(b.code, 20).trim().toUpperCase();
       if(!FIXED_HASHES[userId] || !code){ res.statusCode = 401; res.end(JSON.stringify({ ok:false })); return; }
-      var failKey = "syn:lf:" + userId;
-      var fails = parseInt(await redis(cfg, ["GET", failKey]) || "0", 10);
-      if(fails >= 20){ res.statusCode = 429; res.end(JSON.stringify({ ok:false, error:"locked" })); return; }
+      /* Atomic attempt counter per account+IP: INCR first, so parallel
+         guesses cannot race past the limit, and an attacker only ever
+         locks out their own IP — never the shop. A successful login
+         clears the counter. */
+      var failKey = "syn:lf:" + userId + ":" + clientIp(req);
+      var attempts = await redis(cfg, ["INCR", failKey]);
+      if(attempts === 1) await redis(cfg, ["EXPIRE", failKey, "600"]);
+      if(attempts > 20){ res.statusCode = 429; res.end(JSON.stringify({ ok:false, error:"locked" })); return; }
       if(hashCode(code) !== FIXED_HASHES[userId]){
-        await redis(cfg, ["INCR", failKey]);
-        await redis(cfg, ["EXPIRE", failKey, "600"]);
         res.statusCode = 401; res.end(JSON.stringify({ ok:false })); return;
       }
       await redis(cfg, ["DEL", failKey]);
@@ -188,13 +206,17 @@ module.exports = async function(req, res){
     if(caller == null){ res.statusCode = 401; res.end(JSON.stringify({ ok:false, error:"auth" })); return; }
 
     if(req.method === "GET"){
-      var recs = await allRecords(cfg);
+      var verRaw = await redis(cfg, ["GET", VER_KEY]);
+      var ver = (verRaw == null ? 0 : parseInt(verRaw, 10));
       var cnt = await redis(cfg, ["GET", CNT_KEY]);
-      res.end(JSON.stringify({
-        ok: true,
-        records: recs,
-        next: (cnt == null ? null : (parseInt(cnt, 10) + 1))
-      }));
+      var next = (cnt == null ? null : (parseInt(cnt, 10) + 1));
+      var qv = /[?&]v=(\d+)/.exec(req.url || "");
+      if(qv && parseInt(qv[1], 10) === ver){
+        res.end(JSON.stringify({ ok: true, unchanged: true, ver: ver, next: next }));
+        return;
+      }
+      var recs = await allRecords(cfg);
+      res.end(JSON.stringify({ ok: true, records: recs, next: next, ver: ver }));
       return;
     }
     if(req.method !== "POST"){ res.statusCode = 405; res.end(JSON.stringify({ ok:false })); return; }
@@ -207,7 +229,7 @@ module.exports = async function(req, res){
       if(typeof b.floor === "number" && b.floor >= 1 && b.floor <= 10000000){
         var cur = await redis(cfg, ["GET", CNT_KEY]);
         var curN = (cur == null ? 0 : parseInt(cur, 10));
-        if(curN < b.floor - 1 && b.floor - 1 <= curN + 1000){
+        if(curN < b.floor - 1 && b.floor - 1 <= curN + 100){
           await redis(cfg, ["SET", CNT_KEY, String(b.floor - 1)]);
         }
       }
@@ -218,9 +240,18 @@ module.exports = async function(req, res){
     if(action === "add"){
       var rec = cleanRecord(b.record);
       if(!rec){ res.statusCode = 400; res.end(JSON.stringify({ ok:false })); return; }
+      /* Identity comes from the token, never the payload. Admin seeding
+         an old local record may keep its original attribution. */
+      if(!(caller === ADMIN_ID && rec.printedById)){
+        rec.printedById = caller;
+        rec.printedBy = USER_NAMES[caller] || "";
+        rec.printedByLabel = caller + " — " + rec.printedBy;
+      }
       var existing = await allRecords(cfg);
       if(!existing.some(function(r){ return r.num === rec.num; })){
         await redis(cfg, ["LPUSH", REC_KEY, JSON.stringify(rec)]);
+        await redis(cfg, ["LTRIM", REC_KEY, "0", String(MAX_RECORDS - 1)]);
+        await redis(cfg, ["INCR", VER_KEY]);
       }
       res.end(JSON.stringify({ ok:true }));
       return;
@@ -230,7 +261,29 @@ module.exports = async function(req, res){
       if(!rec2){ res.statusCode = 400; res.end(JSON.stringify({ ok:false })); return; }
       var rows = await redis(cfg, ["LRANGE", REC_KEY, "0", "-1"]) || [];
       for(var i=0;i<rows.length;i++){
-        try{ if(JSON.parse(rows[i]).num === rec2.num){ await redis(cfg, ["LSET", REC_KEY, String(i), JSON.stringify(rec2)]); break; } }catch(e){}
+        var old = null;
+        try{ old = JSON.parse(rows[i]); }catch(e){}
+        if(!old || old.num !== rec2.num) continue;
+        /* Attribution and print time are immutable. Owner/admin may edit
+           contents; anyone else may only append reprint events. */
+        var merged;
+        var oldReprints = (old.reprints || []).length;
+        if(caller === ADMIN_ID || old.printedById === caller){
+          merged = rec2;
+          merged.printedBy = old.printedBy;
+          merged.printedById = old.printedById;
+          merged.printedAt = old.printedAt;
+          merged.printedByLabel = old.printedByLabel;
+        } else {
+          merged = old;
+          merged.reprints = rec2.reprints;
+        }
+        if((merged.reprints || []).length > oldReprints){
+          merged.printedByLabel = caller + " — " + (USER_NAMES[caller] || "");
+        }
+        await redis(cfg, ["LSET", REC_KEY, String(i), JSON.stringify(merged)]);
+        await redis(cfg, ["INCR", VER_KEY]);
+        break;
       }
       res.end(JSON.stringify({ ok:true }));
       return;
@@ -240,14 +293,8 @@ module.exports = async function(req, res){
       var num = cleanStr(b.num, 10);
       var rows2 = await redis(cfg, ["LRANGE", REC_KEY, "0", "-1"]) || [];
       for(var j=0;j<rows2.length;j++){
-        try{ if(JSON.parse(rows2[j]).num === num){ await redis(cfg, ["LREM", REC_KEY, "1", rows2[j]]); break; } }catch(e){}
+        try{ if(JSON.parse(rows2[j]).num === num){ await redis(cfg, ["LREM", REC_KEY, "1", rows2[j]]); await redis(cfg, ["INCR", VER_KEY]); break; } }catch(e){}
       }
-      res.end(JSON.stringify({ ok:true }));
-      return;
-    }
-    if(action === "users"){
-      if(caller !== ADMIN_ID){ res.statusCode = 403; res.end(JSON.stringify({ ok:false })); return; }
-      if(Array.isArray(b.users)) await redis(cfg, ["SET", USR_KEY, JSON.stringify(b.users).slice(0, 8192)]);
       res.end(JSON.stringify({ ok:true }));
       return;
     }

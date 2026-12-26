@@ -11,7 +11,7 @@ module.exports = function(req, res){
   var s = "512";
   q.split("&").forEach(function(kv){
     var p = kv.split("=");
-    if(p[0] === "s" && ICONS[p[1]]) s = p[1];
+    if(p[0] === "s" && Object.prototype.hasOwnProperty.call(ICONS, p[1])) s = p[1];
   });
   var buf = Buffer.from(ICONS[s], "base64");
   res.setHeader("Content-Type", "image/png");
