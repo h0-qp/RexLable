@@ -4,12 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <link rel="icon" href="data:," />
-    <title>ملصق جاهز</title>
+        <title>ملصق جاهز</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
     <style>
       :root{
         color-scheme: dark;
-        --bg:#0d1117;
+        --bg:#0d1218;
         --card:#161c26;
         --line:#2a3342;
         --text:#f2f5f9;
@@ -20,12 +22,13 @@
         --err:#ff6b6b;
       }
       *{ box-sizing:border-box; }
+      :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
       html,body{ margin:0; padding:0; }
       body{
         background:var(--bg);
         color:var(--text);
-        font-family:"Segoe UI", Tahoma, Arial, sans-serif;
-        min-height:100vh;
+        font-family:"Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+        min-height:100dvh;
         display:flex;
         align-items:flex-start;
         justify-content:center;
@@ -76,7 +79,7 @@
         justify-content:center;
         color:var(--muted);
         font-size:15px;
-        min-height:22px;
+        min-height:44px;
         text-align:center;
       }
       .dot{
@@ -144,7 +147,7 @@
       #previewCv{ width:100%; height:auto; display:block; background:#fff; border-radius:8px; }
     </style>
   <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0d1526">
+<meta name="theme-color" content="#0d1218">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
     <style>
       .site-tabs{ display:flex; gap:8px; }
@@ -163,12 +166,12 @@
       <h1>ملصق جاهز</h1>
 
       <div class="card">
-        <canvas id="previewCv" width="480" height="320"></canvas>
+        <canvas id="previewCv" width="480" height="320" role="img" aria-label="معاينة الملصق"></canvas>
       </div>
 
       <div class="card">
         <button type="button" class="btn-connect" id="connectBtn">ربط الطابعة بالبلوتوث</button>
-        <div class="status"><span class="dot" id="statusDot"></span><span id="statusTxt">غير مربوطة</span></div>
+        <div class="status"><span class="dot" id="statusDot"></span><span id="statusTxt" aria-live="polite">غير مربوطة</span></div>
       </div>
 
       <div class="card">
@@ -183,7 +186,7 @@
       </div>
 
       <button type="button" class="btn-print" id="printBtn">اطبع ملصق جاهز</button>
-      <div class="msg" id="msg"></div>
+      <div class="msg" id="msg" aria-live="polite"></div>
     </main>
 
 
@@ -215,7 +218,7 @@
         "0000fff0-0000-1000-8000-00805f9b34fb",
         "49535343-fe7d-4ae5-8fa9-9fafd205e455"
       ];
-      var bt = { device:null, ch:null, useWWR:false, name:"", connecting:false, printing:false, autoOff:false };
+      var bt = { device:null, ch:null, useWWR:false, name:"", connecting:false, printing:false, autoOff:false, noGrant:false, inflight:null };
       function btSupported(){ return !!(window.navigator && navigator.bluetooth); }
       function btConnected(){ return !!(bt.device && bt.device.gatt && bt.device.gatt.connected && bt.ch); }
 
@@ -230,7 +233,7 @@
       }
       function btErrText(e){
         if(!e) return "صارت مشكلة غير معروفة بالبلوتوث.";
-        if(e.name === "NotFoundError") return "انلغى اختيار الطابعة — اضغط الربط واختر XP-P323B أو P323B من القائمة.";
+        if(e.name === "NotFoundError") return "انلغى اختيار الطابعة — اضغط الربط واختر الجهاز اللي يظهر باسم 4B-2033PA من القائمة.";
         if(e.name === "SecurityError") return "المتصفح منع البلوتوث — لازم الموقع يكون على HTTPS وتسمح للموقع باستخدام البلوتوث.";
         if(e.name === "NetworkError") return "ما قدرنا نوصل للطابعة — تأكد إنها مشغّلة وقريبة وحاول مرة ثانية.";
         if(e.name === "NotSupportedError") return "هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز.";
@@ -277,38 +280,57 @@
         try{ if(bt.device && bt.device.id) localStorage.setItem("syn_printer_id", bt.device.id); }catch(e){}
       }
       function btSilentConnect(){
-        if(!btSupported() || btConnected() || bt.connecting || bt.autoOff) return Promise.resolve(false);
+        if(btConnected()) return Promise.resolve(true);
+        if(bt.inflight) return bt.inflight;
+        if(!btSupported() || bt.autoOff) return Promise.resolve(false);
+        bt.connecting = true; btUI();
+        bt._noteUnsupported = false;
         var getDev;
         if(bt.device){
           getDev = Promise.resolve(bt.device);
         } else if(navigator.bluetooth.getDevices){
           getDev = navigator.bluetooth.getDevices().then(function(devs){
-            if(!devs || !devs.length){ btAutoNote("كروم ما حافظ إذن الطابعة — فعّل «البلوتوث» لهذا الموقع من إعدادات كروم، أو اضغط «ربط الطابعة»"); return null; }
             var savedId = null;
             try{ savedId = localStorage.getItem("syn_printer_id"); }catch(e){}
-            var pick = devs[0];
-            for(var i=0;i<devs.length;i++){ if(savedId && devs[i].id === savedId){ pick = devs[i]; break; } }
+            var pick = null;
+            (devs || []).forEach(function(d){
+              if(savedId && d.id === savedId) pick = d;
+              else if(!pick && d.name && d.name.indexOf("4B-2033PA") === 0) pick = d;
+            });
+            if(!pick){ bt.noGrant = true; return null; }
             bt.device = pick; bt.name = pick.name || "";
             btAttach(pick);
             return pick;
-          }).catch(function(){ return null; });
+          }).catch(function(){ bt.noGrant = true; return null; });
         } else {
-          btAutoNote("الربط التلقائي غير مدعوم بهذا المتصفح — اضغط «ربط الطابعة»");
-          return Promise.resolve(false);
+          bt.noGrant = true;
+          bt._noteUnsupported = true;
+          getDev = Promise.resolve(null);
         }
-        return getDev.then(function(dev){
-          if(!dev) return false;
-          bt.connecting = true; btUI();
-          return dev.gatt.connect()
+        var p = getDev.then(function(dev){
+          if(!dev){
+            bt.connecting = false; btUI();
+            btAutoNote(bt._noteUnsupported
+              ? "الربط التلقائي غير مدعوم بهذا المتصفح — اضغط «ربط الطابعة»"
+              : "كروم ما حافظ إذن الطابعة — فعّل «البلوتوث» لهذا الموقع من إعدادات كروم، أو اضغط «ربط الطابعة»");
+            return false;
+          }
+          return btTimeout(dev.gatt.connect(), 12000)
             .then(function(server){ return btFindChar(server); })
             .then(function(found){
-              bt.ch = found.ch; bt.useWWR = found.wwr;
+              bt.ch = found.ch; bt.useWWR = found.wwr; bt.noGrant = false;
               bt.connecting = false; btUI();
               btRemember();
               return true;
             })
-            .catch(function(){ bt.connecting = false; btUI(); btAutoNote("لكينا الطابعة بس فشل الربط — تأكد إنها مشغّلة ومو مربوطة بتطبيق ثاني"); return false; });
+            .catch(function(){
+              bt.connecting = false; btUI();
+              btAutoNote("لكينا الطابعة بس فشل الربط — تأكد إنها مشغّلة ومو مربوطة بتطبيق ثاني");
+              return false;
+            });
         });
+        bt.inflight = p.then(function(ok){ bt.inflight = null; return ok; });
+        return bt.inflight;
       }
       var btRetry = { timer:null, left:0 };
       function btScheduleRetry(){
@@ -317,6 +339,7 @@
         clearTimeout(btRetry.timer);
         var attempt = function(){
           if(btConnected() || bt.connecting || bt.autoOff) return;
+          if(bt.busy || bt.printing){ btRetry.timer = setTimeout(attempt, 3000); return; }
           if(btRetry.left-- <= 0) return;
           btSilentConnect().then(function(ok){
             if(!ok && btRetry.left > 0) btRetry.timer = setTimeout(attempt, 10000);
@@ -338,6 +361,7 @@
       }
       document.addEventListener("pointerdown", function(e){
         if(btConnected() || bt.connecting) return;
+        if(typeof sessionId !== "undefined" && sessionId !== 1) return;
         if(e.target && e.target.closest && e.target.closest("#connectBtn,#btConnectBtn,#printBtn,#btPrintBtn")) return;
         btSilentConnect();
       }, { passive:true });
@@ -348,7 +372,7 @@
       document.addEventListener("click", function(e){
         if(btTapTried || btConnected() || bt.connecting || bt.autoOff) return;
         if(!btSupported()) return;
-        if(navigator.bluetooth.getDevices) return;
+        if(!bt.noGrant) return;
         if(typeof currentUser === "function" && !currentUser()) return;
         if(typeof sessionId !== "undefined" && sessionId !== 1) return;
         if(e.target && e.target.closest && e.target.closest("button,input,textarea,select,a,label")) return;
@@ -357,32 +381,32 @@
       });
       function btPickDevice(){
         /* The shop printer advertises as 4B-2033PA-xxxx — filter the picker
-           to it so pairing is one tap on the only item; if it is not found
-           under that name, fall back to showing every device. */
+           to it so pairing is one tap on the only item. A fast rejection
+           means it is not advertising under that name: fall back to showing
+           every device. A slow rejection is the user cancelling: respect it. */
+        var t0 = Date.now();
         return navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "4B-2033PA" }], optionalServices: BT_SERVICES })
           .catch(function(e){
-            if(e && e.name === "NotFoundError"){
-              return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES });
+            if(e && e.name === "NotFoundError" && Date.now() - t0 < 1500){
+              return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES })
+                .catch(function(){ throw e; });
             }
             throw e;
           });
       }
       function btConnect(){
         if(btConnected()) return Promise.resolve();
+        if(bt.inflight) return bt.inflight.then(function(ok){ return ok ? undefined : btConnect(); });
         if(!btSupported()){
           return Promise.reject(new Error("هذا المتصفح لا يدعم بلوتوث الويب — افتح الموقع بمتصفح Chrome على أندرويد أو ويندوز."));
         }
         bt.autoOff = false;
         bt.connecting = true; btUI();
-        var pick;
-        if(bt.device && bt.device.gatt){
-          pick = Promise.resolve(bt.device);
-        } else {
-          pick = btPickDevice()
-            .then(function(dev){ bt.device = dev; bt.name = dev.name || ""; btAttach(dev); return dev; });
-        }
-        return pick
-          .then(function(dev){ return dev.gatt.connect(); })
+        /* Manual connect always opens the picker, so a wrong/stale device
+           can never trap the user; silent auto-connect handles the rest. */
+        return btPickDevice()
+          .then(function(dev){ bt.device = dev; bt.name = dev.name || ""; btAttach(dev); return dev; })
+          .then(function(dev){ return btTimeout(dev.gatt.connect(), 12000); })
           .then(function(server){ return btFindChar(server); })
           .then(function(found){
             bt.ch = found.ch; bt.useWWR = found.wwr;
@@ -390,7 +414,9 @@
             btRemember();
           })
           .catch(function(e){
-            bt.connecting = false; btUI();
+            bt.connecting = false;
+            bt.device = null; bt.ch = null;
+            btUI();
             throw e;
           });
       }
@@ -405,17 +431,29 @@
       });
 
       function delayMs(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+      function btTimeout(p, ms){
+        return Promise.race([p, new Promise(function(_, reject){
+          setTimeout(function(){ var e = new Error("timeout"); e.name = "NetworkError"; reject(e); }, ms);
+        })]);
+      }
       /* 20-byte chunks with a short pause — what these BLE printers handle. */
       function btWriteAll(bytes, onProg){
-        var CHUNK = 20, off = 0;
+        var CHUNK = 20, off = 0, ch = bt.ch, wwr = bt.useWWR, lastPct = -1;
         function step(){
           if(off >= bytes.length){ if(onProg) onProg(1); return Promise.resolve(); }
+          if(!btConnected() || bt.ch !== ch){
+            var e = new Error("disconnected mid-print"); e.name = "NetworkError";
+            return Promise.reject(e);
+          }
           var end = Math.min(off + CHUNK, bytes.length);
           var chunk = bytes.subarray(off, end);
-          var p = bt.useWWR ? bt.ch.writeValueWithoutResponse(chunk) : bt.ch.writeValue(chunk);
+          var p = wwr ? ch.writeValueWithoutResponse(chunk) : ch.writeValue(chunk);
           off = end;
-          if(onProg) onProg(off / bytes.length);
-          return p.then(function(){ return delayMs(5); }).then(step);
+          if(onProg){
+            var pct = Math.round(off / bytes.length * 100);
+            if(pct !== lastPct){ lastPct = pct; onProg(off / bytes.length); }
+          }
+          return btTimeout(p, 5000).then(function(){ return delayMs(5); }).then(step);
         }
         return step();
       }
