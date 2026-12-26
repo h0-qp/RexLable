@@ -27,7 +27,7 @@
         --bg:#0d1218; --bg2:#111922; --panel:#151e29; --panel2:#1a2534;
         --line:#263242; --line2:#31435a;
         --text:#eef3f8; --muted:#9db0c3; --faint:#7d93ab;
-        --accent:#f5a623; --accent-d:#d98d0b; --accent-ink:#1a1206;
+        --accent:#ffc21f; --accent-d:#f0b400; --accent-ink:#1a1206;
         --ok:#34c77b; --danger:#f0564f; --danger-bg:#3a1d1c;
         --radius:14px;
       }
@@ -126,7 +126,7 @@
         max-width:1240px; margin:0 auto; padding:10px 16px;
         display:flex; align-items:center; gap:10px; flex-wrap:wrap;
       }
-      .who{ display:flex; align-items:center; gap:10px; margin-inline-end:auto; }
+      .who{ display:flex; align-items:center; gap:10px; }
       .avatar{
         width:40px; height:40px; border-radius:12px; background:var(--accent); color:var(--accent-ink);
         display:flex; align-items:center; justify-content:center; font-weight:900; font-size:18px; flex:none;
@@ -241,12 +241,55 @@
         .wrap{ padding-bottom:110px; }
       }
 
+
+      /* ---------- Design 1 (Stitch) restyle ---------- */
+      .brand{ font-size:20px; font-weight:900; letter-spacing:.2px; }
+      .bt-pill{ display:inline-flex; align-items:center; gap:8px; background:var(--panel2);
+        border:1px solid var(--line); border-radius:999px; padding:7px 14px;
+        font-size:13px; font-weight:800; color:var(--muted); }
+      .bt-pill .bt-dot{ width:10px; height:10px; }
+      .who{ margin-inline-start:auto; }
+      .card{ border-radius:18px; padding:18px; }
+      .inp{ background:#0d141d; padding:13px 14px; border-radius:12px; }
+      .note-chips{ gap:8px; }
+      .note-chips .chip{ background:var(--panel2); padding:8px 16px; font-size:14px; border-radius:12px; }
+      .prev-head{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+        font-size:13px; font-weight:800; color:var(--muted); margin-bottom:12px; }
+      .prev-dpi{ color:var(--faint); font-variant-numeric:tabular-nums; }
+      .stage{ background:var(--bg2); border-radius:14px; padding:12px; }
+      .copies-row{ background:var(--bg2); border:1px solid var(--line); border-radius:14px;
+        padding:10px 14px; justify-content:space-between; }
+      .stepper{ border:none; gap:10px; }
+      .stepper button{ width:44px; height:44px; border-radius:12px; background:var(--panel2);
+        border:1px solid var(--line2); }
+      .num-banner{ background:var(--bg2); border:1px solid var(--line); border-radius:14px; }
+      .num-banner .t{ color:var(--muted); }
+      .rec{ border-radius:14px; }
+      .bottom-bar{ display:none; }
+      @media (max-width:900px){
+        .brand{ font-size:18px; }
+        .bt-pill{ padding:6px 11px; font-size:12px; }
+        .who .rl{ display:none; }
+        .topbar-in{ padding:8px 12px; gap:8px; }
+        .topbar .btn{ padding:6px 10px; font-size:12px; min-height:38px; }
+        .avatar{ width:34px; height:34px; font-size:16px; border-radius:10px; }
+        #btPrintBtn{ inset-inline-start:16px; inset-inline-end:140px; height:56px; border-radius:16px; }
+        .bottom-bar{ position:fixed; inset-inline-end:16px; bottom:calc(12px + env(safe-area-inset-bottom));
+          z-index:60; display:flex; gap:8px; }
+        .bottom-bar button{ width:56px; height:56px; border-radius:16px; border:1px solid var(--line2);
+          background:var(--panel); color:var(--text); font-family:inherit; font-size:11px; font-weight:800;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+          box-shadow:0 10px 28px rgba(0,0,0,.55); }
+        #bbNew{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+        .wrap{ padding-bottom:96px; }
+        #appView.hidden ~ .bottom-bar{ display:none; }
+      }
     </style>
     <style>
-    .site-tabs{ background:#111922; border-bottom:1px solid #263242; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; position:sticky; top:0; z-index:200; }
-    .site-tabs-in{ display:flex; gap:8px; max-width:1240px; margin:0 auto; }
-    .site-tabs a{ flex:1; max-width:240px; text-align:center; padding:11px 0; border-radius:12px; background:#1a2534; color:#9db0c3; border:1px solid #263242; line-height:1.4; font-size:17px; font-weight:800; text-decoration:none; font-family:inherit; }
-    .site-tabs a.on{ background:#f5a623; color:#1a1206; border-color:#f5a623; }
+    .site-tabs{ background:rgba(13,18,24,.96); padding:calc(10px + env(safe-area-inset-top)) 16px 8px; position:sticky; top:0; z-index:200; }
+    .site-tabs-in{ display:flex; gap:4px; max-width:1240px; margin:0 auto; background:#151e29; border:1px solid #263242; border-radius:16px; padding:4px; }
+    .site-tabs a{ flex:1; max-width:240px; text-align:center; padding:11px 0; border-radius:12px; background:transparent; color:#9db0c3; border:1px solid transparent; line-height:1.4; font-size:16px; font-weight:800; text-decoration:none; font-family:inherit; }
+    .site-tabs a.on{ background:#ffc21f; color:#1a1206; border-color:#ffc21f; }
   </style>
   </head>
   <body>
@@ -288,6 +331,8 @@
     <div id="appView" class="hidden">
       <header class="topbar screen">
         <div class="topbar-in">
+          <div class="brand">عالم المستعمل</div>
+          <div class="bt-pill" id="btPill" role="status"><span class="bt-dot" id="btPillDot"></span><span id="btPillTxt">الطابعة غير مربوطة</span></div>
           <div class="who">
             <div class="avatar" id="whoAvatar">؟</div>
             <div>
@@ -394,7 +439,7 @@
           <!-- Preview column -->
           <div class="preview-sticky">
             <section class="card">
-              <h2><span class="dot"></span>معاينة الملصق</h2>
+              <div class="prev-head"><span>معاينة الملصق 60×40 ملم</span><span class="prev-dpi" dir="ltr">203 DPI</span></div>
 
               <div class="copies-row">
                 <span class="lbl">عدد النسخ</span>
@@ -409,8 +454,8 @@
 
               <div id="formErr" class="auth-err hidden" role="alert" style="margin-top:14px;"></div>
               <button class="btn btn-accent btn-block btn-big" id="btPrintBtn" style="margin-top:16px;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
-                اطبع بالبلوتوث
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+                اطبع الملصق
               </button>
               <button class="btn btn-ghost btn-block" id="saveBtn" style="margin-top:10px;">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
@@ -421,7 +466,7 @@
         </div>
 
         <!-- Records -->
-        <section class="card">
+        <section class="card" id="recordsCard">
           <h2><span class="dot"></span>سجل الصيانات</h2>
           <div class="stats">
             <div class="stat"><div class="v" id="statToday">0</div><div class="k">صيانات اليوم</div></div>
@@ -439,11 +484,21 @@
       </div>
     </div>
 
+    <div class="bottom-bar screen" id="bottomBar">
+      <button type="button" id="bbNew" aria-label="ملصق جديد"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>جديد</span></button>
+      <button type="button" id="bbHist" aria-label="سجل الصيانات"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>السجل</span></button>
+    </div>
+
     <div id="toast" class="toast hidden" aria-live="polite"></div>
 
     <script src="bt.js"></script>
     <script>
       "use strict";
+      document.addEventListener("DOMContentLoaded", function(){
+        var bn = document.getElementById("bbNew"), bh = document.getElementById("bbHist");
+        if(bn) bn.addEventListener("click", function(){ var b = document.getElementById("newBtn"); if(b) b.click(); window.scrollTo({top:0, behavior:"smooth"}); });
+        if(bh) bh.addEventListener("click", function(){ var c = document.getElementById("recordsCard"); if(c) c.scrollIntoView({behavior:"smooth"}); });
+      });
       window.btPage = {
         ui: function(){ btUI(); },
         err: function(msg){ btErr(msg); },
@@ -975,6 +1030,11 @@
         txt.textContent = bt.connecting ? "جارٍ الاتصال بالطابعة…" :
           conn ? ("مربوطة — " + (bt.name || "REX-P323B")) :
           bt.device ? "انقطع الاتصال — الطابعة معروفة، اضغط إعادة الاتصال" : "غير مربوطة";
+        var pd = $("btPillDot"), pt = $("btPillTxt");
+        if(pd && pt){
+          pd.className = "bt-dot" + (bt.connecting ? " busy" : conn ? " on" : "");
+          pt.textContent = bt.connecting ? "جارٍ ربط الطابعة…" : conn ? "الطابعة مربوطة" : "الطابعة غير مربوطة";
+        }
         $("btConnectBtn").classList.toggle("hidden", conn || bt.connecting);
         $("btReconnectBtn").classList.toggle("hidden", conn || bt.connecting || !bt.device);
         $("btDisconnectBtn").classList.toggle("hidden", !conn);

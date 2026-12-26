@@ -18,7 +18,7 @@
         --text:#eef3f8;
         --muted:#9db0c3;
         --faint:#7d93ab;
-        --accent:#f5a623;
+        --accent:#ffc21f;
         --accent-text:#1a1206;
         --ok:#34c77b;
         --err:#ff6b6b;
@@ -57,7 +57,7 @@
       .card{
         background:var(--card);
         border:1px solid var(--line);
-        border-radius:14px;
+        border-radius:18px;
         padding:18px 16px;
         display:flex;
         flex-direction:column;
@@ -131,7 +131,7 @@
         width:100%;
         min-height:68px;
         font-size:24px;
-        border-radius:14px;
+        border-radius:18px;
         display:flex;
         align-items:center;
         justify-content:center;
@@ -159,9 +159,9 @@
 <meta name="theme-color" content="#0d1218">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
     <style>
-      .site-tabs{ display:flex; gap:8px; position:sticky; top:0; z-index:50; background:var(--bg); padding:8px 0; }
-      .site-tabs a{ flex:1; text-align:center; padding:12px 0; border-radius:12px; background:var(--panel2); color:var(--muted); border:1px solid var(--line); font-size:17px; font-weight:800; text-decoration:none; line-height:1.4; }
-      .site-tabs a.on{ background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+      .site-tabs{ display:flex; gap:4px; position:sticky; top:8px; z-index:50; background:var(--card,#151e29); border:1px solid var(--line); border-radius:16px; padding:4px; }
+      .site-tabs a{ flex:1; text-align:center; padding:11px 0; border-radius:12px; background:transparent; color:var(--muted); border:1px solid transparent; font-size:16px; font-weight:800; text-decoration:none; line-height:1.4; }
+      .site-tabs a.on{ background:var(--accent); color:var(--accent-text,#1a1206); border-color:var(--accent); }
     </style>
 </head>
   <body>
