@@ -162,7 +162,22 @@
       .site-tabs{ display:flex; gap:4px; position:sticky; top:8px; z-index:50; background:var(--card,#151e29); border:1px solid var(--line); border-radius:16px; padding:4px; }
       .site-tabs a{ flex:1; text-align:center; padding:11px 0; border-radius:12px; background:transparent; color:var(--muted); border:1px solid transparent; font-size:16px; font-weight:800; text-decoration:none; line-height:1.4; }
       .site-tabs a.on{ background:var(--accent); color:var(--accent-text,#1a1206); border-color:var(--accent); }
-    </style>
+    
+      /* ===== Design principles layer (2027-01-01): solid colors, type hierarchy,
+         8pt grid, surface hierarchy, negative space, consistent radius/controls ===== */
+      .card{ border-radius:16px; }
+      button{ min-height:48px; }
+
+      body{ padding:16px 16px max(40px, env(safe-area-inset-bottom)); }
+      main{ gap:24px; }
+      h1{ font-size:20px; font-weight:900; }
+      .card{ padding:24px 16px; gap:16px; }
+      button{ font-size:16px; border-radius:12px; }
+      .btn-print{ min-height:64px; font-size:20px; border-radius:16px; gap:8px; }
+      .status, .msg{ font-size:14px; min-height:40px; }
+      .copies-label{ font-size:16px; }
+      #previewCv{ border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,.35); }
+</style>
 </head>
   <body>
     <main>

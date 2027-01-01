@@ -290,7 +290,46 @@
     .site-tabs-in{ display:flex; gap:4px; max-width:1240px; margin:0 auto; background:#151e29; border:1px solid #263242; border-radius:16px; padding:4px; }
     .site-tabs a{ flex:1; max-width:240px; text-align:center; padding:11px 0; border-radius:12px; background:transparent; color:#9db0c3; border:1px solid transparent; line-height:1.4; font-size:16px; font-weight:800; text-decoration:none; font-family:inherit; }
     .site-tabs a.on{ background:#ffc21f; color:#1a1206; border-color:#ffc21f; }
-  </style>
+  
+      /* ===== Design principles layer (2027-01-01) =====
+         1 Solid color system: flat colors only, one accent (#ffc21f).
+         2 Typographic hierarchy: 12 meta / 13 label / 15 body / 17 title / 20 brand / 32 number.
+         3 8-point grid: all spacing in multiples of 8.
+         4 Surface hierarchy: bg -> panel -> panel2 -> inset, hairline borders, soft shadows.
+         5 Negative space: roomier padding and section gaps.
+         6 Consistency: radius 16 cards / 12 controls / 999 pills, 48px controls. */
+      .card{ border-radius:16px; padding:24px; margin-bottom:24px; }
+      .card h2{ font-size:17px; margin-bottom:16px; }
+      .fld{ margin-bottom:16px; }
+      .fld label{ font-size:13px; margin-bottom:8px; }
+      .inp{ min-height:48px; padding:12px 16px; border-radius:12px; font-size:16px; }
+      textarea.inp{ min-height:64px; }
+      .grid2{ gap:0 16px; }
+      .btn{ min-height:48px; border-radius:12px; padding:12px 24px; }
+      .btn-big{ min-height:56px; font-size:17px; }
+      .btn-sm{ min-height:40px; padding:8px 16px; }
+      .note-chips{ gap:8px; margin-top:8px; }
+      .note-chips .chip{ min-height:40px; padding:8px 16px; border-radius:999px; }
+      .num-banner{ padding:16px; margin-bottom:16px; border-radius:16px; }
+      .num-banner .n{ font-size:32px; }
+      .stage{ padding:16px; border-radius:16px; }
+      .copies-row{ padding:8px 16px; margin-bottom:16px; border-radius:16px; }
+      .bt-status{ padding:16px; margin-bottom:16px; border-radius:16px; }
+      .stats{ gap:8px; margin-bottom:16px; }
+      .stat{ padding:16px 8px; border-radius:16px; }
+      .rec-tools{ gap:8px; margin-bottom:16px; }
+      .rec{ padding:16px; margin-bottom:8px; border-radius:16px; }
+      .auth-card{ border-radius:16px; padding:32px 24px; }
+      .user-chip{ border-radius:12px; min-height:48px; }
+      .wrap{ padding:24px 16px max(40px, env(safe-area-inset-bottom)); }
+      .cols{ gap:24px; }
+      #previewCv{ box-shadow:0 4px 16px rgba(0,0,0,.35); }
+      @media (max-width:900px){
+        .card{ padding:16px; margin-bottom:16px; }
+        .wrap{ padding:16px 16px 96px; }
+        .cols{ gap:16px; }
+      }
+</style>
   </head>
   <body>
     <nav class="site-tabs"><div class="site-tabs-in">
